@@ -274,6 +274,36 @@ export const getCoachesBySucursal = async (
 };
 
 // ============================================
+// ÚLTIMO COACH ASIGNADO A UNA PERSONA
+// ============================================
+export interface LastCoach {
+  id: number;
+  nombreCompleto: string;
+  /** Activo y de la sucursal consultada */
+  disponible: boolean;
+}
+
+export const getLastCoachByPersona = async (
+  personaId: number,
+  sucursalId: number
+): Promise<LastCoach | null> => {
+  try {
+    const { data } = await api.get<{
+      coach: { id: number; nombre_completo: string; disponible: boolean } | null;
+    }>(`/inscription/coaches/last/${personaId}?sucursalId=${sucursalId}`);
+    if (!data.coach) return null;
+    return {
+      id: Number(data.coach.id),
+      nombreCompleto: data.coach.nombre_completo,
+      disponible: data.coach.disponible,
+    };
+  } catch (error) {
+    console.error("Error fetching last coach:", error);
+    throw new Error("No se pudo consultar el coach anterior");
+  }
+};
+
+// ============================================
 // PERSONAS
 // ============================================
 export const searchPeople = async (searchTerm: string): Promise<Person[]> => {

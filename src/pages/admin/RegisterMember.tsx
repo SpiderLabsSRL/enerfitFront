@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +58,7 @@ import {
   registerMember,
   validateCoupon as validateCouponApi,
   getCoachesBySucursal,
+  getLastCoachByPersona,
   type Service,
   type Person,
   type ActiveSubscription,
@@ -316,6 +317,11 @@ export function RegisterMember() {
   const [coachEnabled, setCoachEnabled] = useState(false);
   const [selectedCoachId, setSelectedCoachId] = useState<number | null>(null);
   const [loadingCoaches, setLoadingCoaches] = useState(false);
+  const [loadingLastCoach, setLoadingLastCoach] = useState(false);
+  const [lastCoachNotice, setLastCoachNotice] = useState("");
+  // true si el usuario eligió/quitó el coach a mano: no se pisa su decisión
+  const coachTouchedRef = useRef(false);
+  const coachPersonKeyRef = useRef<string | null>(null);
 
   const [pendingValidations, setPendingValidations] = useState<
     PersonValidationState[]
@@ -500,6 +506,75 @@ export function RegisterMember() {
       setSelectedCoachId(null);
     }
   }, [coachEnabled]);
+
+  // ============================================
+  // PRESELECCIONAR EL COACH ANTERIOR DEL TITULAR
+  // ============================================
+  useEffect(() => {
+    const key = selectedPerson?._key ?? null;
+    const personaId = selectedPerson?.personaId;
+
+    // Al cambiar o quitar al titular, su coach no debe pasar al siguiente
+    if (coachPersonKeyRef.current && coachPersonKeyRef.current !== key) {
+      coachTouchedRef.current = false;
+      setCoachEnabled(false);
+      setSelectedCoachId(null);
+    }
+    coachPersonKeyRef.current = key;
+    setLastCoachNotice("");
+
+    if (!personaId || personaId <= 0 || !user?.idsucursal) return;
+
+    let cancelled = false;
+    let dismissAlert: (() => void) | undefined;
+    const nombrePersona = `${selectedPerson.nombres} ${selectedPerson.apellidos}`;
+    const loadLastCoach = async () => {
+      try {
+        setLoadingLastCoach(true);
+        const coach = await getLastCoachByPersona(personaId, user.idsucursal);
+        if (cancelled || !coach) return;
+
+        dismissAlert = toast({
+          title: `⚠️ Coach anterior: ${coach.nombreCompleto}`,
+          description: coach.disponible
+            ? `${nombrePersona} ya tenía asignado este coach.`
+            : `${nombrePersona} tenía asignado este coach, pero no está disponible en esta sucursal.`,
+          duration: 10000,
+          className: "border-amber-500 bg-amber-500 text-black",
+        }).dismiss;
+
+        if (!coach.disponible) {
+          setLastCoachNotice(
+            `Coach anterior: ${coach.nombreCompleto} (no disponible en esta sucursal)`
+          );
+          return;
+        }
+        if (coachTouchedRef.current) return;
+
+        setCoachEnabled(true);
+        setSelectedCoachId(coach.id);
+        setLastCoachNotice(`Coach anterior: ${coach.nombreCompleto}`);
+      } catch (e) {
+        if (cancelled) return;
+        toast({
+          title: "Aviso",
+          description:
+            "No se pudo consultar el coach anterior. Selecciónalo manualmente.",
+          variant: "destructive",
+        });
+      } finally {
+        if (!cancelled) setLoadingLastCoach(false);
+      }
+    };
+    loadLastCoach();
+
+    return () => {
+      cancelled = true;
+      dismissAlert?.();
+      setLoadingLastCoach(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPerson?._key, selectedPerson?.personaId, user?.idsucursal]);
 
   useEffect(() => {
     const savedMember = localStorage.getItem("selectedMemberForEnrollment");
@@ -1391,11 +1466,15 @@ export function RegisterMember() {
     setCoachEnabled(false);
     setSelectedCoachId(null);
     setCoaches([]);
+    setLastCoachNotice("");
+    coachTouchedRef.current = false;
     setResetTrigger((prev) => prev + 1);
   };
 
   const isSubmitDisabled = () => {
     if (isProcessing) return true;
+    // Evita inscribir sin el coach mientras aún se está consultando
+    if (loadingLastCoach) return true;
     if (selectedServices.length === 0) return true;
     if (!cashRegisterOpen) return true;
     // ✅ Si coach está ON pero no hay coach elegido, no se puede inscribir
@@ -1820,7 +1899,10 @@ export function RegisterMember() {
                 <div className="flex items-center gap-2 text-sm font-normal">
                   <Switch
                     checked={coachEnabled}
-                    onCheckedChange={(v) => setCoachEnabled(v)}
+                    onCheckedChange={(v) => {
+                      coachTouchedRef.current = true;
+                      setCoachEnabled(v);
+                    }}
                     disabled={!cashRegisterOpen || loadingCoaches}
                   />
                   {coachEnabled ? (
@@ -1829,6 +1911,7 @@ export function RegisterMember() {
                       value={selectedCoachId ?? ""}
                       onChange={(e) => {
                         const v = e.target.value;
+                        coachTouchedRef.current = true;
                         setSelectedCoachId(v ? Number(v) : null);
                       }}
                       disabled={loadingCoaches}
@@ -1847,6 +1930,11 @@ export function RegisterMember() {
                   )}
                 </div>
               </CardTitle>
+              {lastCoachNotice && (
+                <p className="text-xs text-muted-foreground text-right">
+                  {lastCoachNotice}
+                </p>
+              )}
             </CardHeader>
             <CardContent className="pt-4 space-y-4">
               {selectedServices.length > 0 && (
