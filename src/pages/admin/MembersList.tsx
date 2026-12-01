@@ -75,6 +75,8 @@ import {
   CoachOption,
 } from "@/api/MemberListapi";
 import { getStoredUserData } from "@/api/loginapi";
+import { ExportExcelButton } from "@/components/ExportExcelButton";
+import { fetchAllPages, parseExcelDate, type ExcelExport } from "@/lib/exportExcel";
 import { useToast } from "@/hooks/use-toast";
 import { useFingerprintEnroll } from "@/hooks/userFingerprintEnroll";
 
@@ -685,6 +687,98 @@ export function MembersList() {
     return branch ? branch.name : sucursalId;
   };
 
+  // Exporta todos los inscritos que cumplen los filtros: una fila por servicio
+  const getExcelData = async (): Promise<
+    ExcelExport<{ member: Member; service?: Service }>
+  > => {
+    // Igual que en pantalla: la búsqueda aplica desde 3 caracteres
+    const search = searchTerm.length >= 3 ? searchTerm : "";
+    const isAdmin = userData?.rol === "admin";
+    const mySucursal = userData?.idsucursal?.toString();
+
+    const members = await fetchAllPages<Member>(
+      async (page) => {
+        const res = await getMembers(
+          page,
+          100,
+          search,
+          serviceFilter,
+          statusFilter,
+          sucursalFilter,
+        );
+        return { rows: res.members, totalPages: res.totalPages };
+      },
+      (m) => `${m.id}-${m.sucursal}`,
+    );
+
+    const rows = members
+      .filter((m) => isAdmin || !mySucursal || m.sucursal === mySucursal)
+      .flatMap((member): { member: Member; service?: Service }[] =>
+        member.services.length > 0
+          ? member.services.map((service) => ({ member, service }))
+          : [{ member }],
+      );
+
+    const estados: Record<string, string> = {
+      all: "Todos",
+      active: "Activos",
+      inactive: "Inactivos",
+    };
+    const sucursalTexto =
+      sucursalFilter === "all" ? "Todas" : getSucursalName(sucursalFilter);
+
+    return {
+      fileName: "Inscritos",
+      sheetName: "Inscritos",
+      title: "Lista de Inscritos",
+      filters: [
+        `Búsqueda: ${search || "Todos"}`,
+        `Servicio: ${serviceFilter === "all" ? "Todos" : serviceFilter}`,
+        `Estado: ${estados[statusFilter] || statusFilter}`,
+        `Sucursal: ${sucursalTexto}`,
+      ],
+      rows,
+      columns: [
+        { header: "Nombre", value: (r) => r.member.name, width: 32 },
+        { header: "CI", value: (r) => r.member.ci },
+        { header: "Teléfono", value: (r) => r.member.phone },
+        { header: "Edad", value: (r) => calculateAge(r.member.birthDate), type: "integer", width: 8 },
+        { header: "Sucursal", value: (r) => getSucursalName(r.member.sucursal) },
+        {
+          header: "Estado miembro",
+          value: (r) => (r.member.status === "active" ? "Activo" : "Inactivo"),
+        },
+        { header: "Servicio", value: (r) => r.service?.name, width: 28 },
+        {
+          header: "Estado servicio",
+          value: (r) =>
+            r.service && (r.service.status === "active" ? "Activo" : "Inactivo"),
+        },
+        { header: "Inicio", value: (r) => parseExcelDate(r.service?.startDate), type: "date", width: 13 },
+        {
+          header: "Vencimiento",
+          value: (r) => parseExcelDate(r.service?.expirationDate),
+          type: "date",
+          width: 13,
+        },
+        {
+          header: "Ingresos disponibles",
+          value: (r) => r.service && (r.service.ingresos_disponibles ?? "Ilimitados"),
+          type: "integer",
+        },
+        { header: "Coach", value: (r) => r.service?.coachNombre, width: 26 },
+        { header: "Monto pagado (Bs.)", value: (r) => r.service?.montoPagado, type: "money", total: true },
+        {
+          header: "Monto estimado",
+          value: (r) =>
+            r.service?.montoPagado != null
+              ? r.service.montoEstimado ? "Sí" : "No"
+              : null,
+        },
+      ],
+    };
+  };
+
   const loadMembers = useCallback(
     async (page = 1, search = "") => {
       try {
@@ -1209,6 +1303,7 @@ export function MembersList() {
             Total: {totalCount} miembros
           </p>
         </div>
+        <ExportExcelButton getData={getExcelData} disabled={loading} />
       </div>
 
       {/* Filtros - Desktop */}

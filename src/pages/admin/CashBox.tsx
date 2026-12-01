@@ -73,6 +73,8 @@ import {
   SortOrder,
 } from "@/api/CashApi";
 import { cn } from "@/lib/utils";
+import { ExportExcelButton } from "@/components/ExportExcelButton";
+import { fetchAllPages, parseExcelDate, type ExcelExport } from "@/lib/exportExcel";
 
 // ============================================
 // Calendario simple
@@ -633,6 +635,63 @@ export function CashBox() {
   };
 
   // ============================================
+  // Exportar a Excel (todos los filtros, todas las páginas)
+  // ============================================
+  const getExcelData = async (): Promise<ExcelExport<Transaction>> => {
+    const filters = buildFullFilters();
+    const rows = await fetchAllPages<Transaction>(
+      async (page) => {
+        const res = await getTransactionsByCashBox(
+          parseInt(cashBoxId || "0"),
+          filters,
+          page,
+          100
+        );
+        return { rows: res.transactions, totalPages: res.pagination.totalPages };
+      },
+      (t) => String(t.idTransaccion)
+    );
+    const esIngreso = (t: Transaction) =>
+      t.type === "ingreso" || t.type === "apertura";
+    const nombreCaja = cashBoxInfo?.nombre || cajaNombre;
+
+    return {
+      fileName: `Caja_${nombreCaja}`,
+      sheetName: "Movimientos",
+      title: `Caja ${nombreCaja} - ${sucursalNombre}`,
+      filters: [
+        // Con fechas incompletas la consulta devuelve todos los períodos
+        `Período: ${
+          filters.dateFilterType === "all" ? "Todos" : getFilterDescription()
+        }`,
+        `Tipo: ${
+          selectedType === "all" ? "Todos" : translateTransactionType(selectedType)
+        }`,
+        `Empleado: ${selectedEmpleado === "all" ? "Todos" : selectedEmpleado}`,
+      ],
+      rows,
+      columns: [
+        { header: "Fecha", value: (t) => parseExcelDate(t.date), type: "datetime", width: 20 },
+        { header: "Tipo", value: (t) => translateTransactionType(t.type), width: 12 },
+        { header: "Descripción", value: (t) => t.description, width: 50 },
+        { header: "Empleado", value: (t) => t.empleadoNombre || `ID: ${t.usuarioId}`, width: 28 },
+        {
+          header: "Ingreso (Bs.)",
+          value: (t) => (esIngreso(t) ? t.amount : null),
+          type: "money",
+          total: true,
+        },
+        {
+          header: "Egreso (Bs.)",
+          value: (t) => (esIngreso(t) ? null : t.amount),
+          type: "money",
+          total: true,
+        },
+      ],
+    };
+  };
+
+  // ============================================
   // Paginación
   // ============================================
   const PaginationControls = () => {
@@ -764,6 +823,11 @@ export function CashBox() {
             <Filter className="h-3 w-3 md:h-4 md:w-4 mr-1 md:mr-2" />
             <span className="text-xs md:text-sm">Filtros</span>
           </Button>
+          <ExportExcelButton
+            getData={getExcelData}
+            disabled={isLoading}
+            className="h-8 md:h-9 text-xs md:text-sm"
+          />
           <Button
             variant="outline"
             size="sm"

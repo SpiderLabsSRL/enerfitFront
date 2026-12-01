@@ -39,6 +39,8 @@ import {
   ProductRequest,
 } from "@/api/ProductsApi";
 import BarcodeScanner from "./BarcodeScanner";
+import { ExportExcelButton } from "@/components/ExportExcelButton";
+import { type ExcelExport } from "@/lib/exportExcel";
 
 // ============================================
 // TIPOS LOCALES
@@ -950,6 +952,75 @@ export function Products() {
     return stock.toString();
   };
 
+  // Exporta los productos filtrados, con una columna de stock por sucursal
+  const getExcelData = (): ExcelExport<Product> => {
+    const esAdmin = user?.rol === "admin";
+    const sucursalFiltrada =
+      filterSucursal && filterSucursal !== "all" ? filterSucursal : null;
+    const idSucursal = esAdmin ? sucursalFiltrada : user?.sucursal || "";
+    const sucursalesStock =
+      idSucursal !== null
+        ? [
+            sucursales.find((s) => s.id === idSucursal) || {
+              id: idSucursal,
+              name: "",
+            },
+          ]
+        : sucursales;
+
+    const filters = [`Búsqueda: ${searchTerm || "Todos"}`];
+    if (esAdmin) {
+      filters.push(
+        `Sucursal: ${sucursalFiltrada ? sucursalesStock[0].name : "Todas"}`
+      );
+    }
+
+    return {
+      fileName: "Productos",
+      sheetName: "Productos",
+      title: "Lista de Productos",
+      filters,
+      rows: filteredProducts,
+      columns: [
+        { header: "Producto", value: (p) => p.nombre, width: 36 },
+        { header: "Descripción", value: (p) => p.descripcion, width: 36 },
+        { header: "Código", value: (p) => p.codigoBarras, width: 20 },
+        { header: "Precio Venta (Bs.)", value: (p) => p.precioVenta, type: "money" },
+        ...(esAdmin
+          ? [
+              {
+                header: "Precio Compra (Bs.)",
+                value: (p: Product) => p.precioCompra,
+                type: "money" as const,
+              },
+            ]
+          : []),
+        ...sucursalesStock.map((s) => ({
+          header: s.name ? `Stock ${s.name}` : "Stock",
+          value: (p: Product) => {
+            const stock = p.stockPorSucursal[s.id];
+            // Vacío: el producto no se vende en la sucursal
+            if (stock === undefined) return esAdmin ? null : "N/A";
+            return p.sinStock || stock === null ? "N/A" : stock;
+          },
+          type: "integer" as const,
+        })),
+        ...(esAdmin
+          ? [
+              {
+                header: "Landing",
+                value: (p: Product) => (p.mostrarEnLanding ? "Visible" : "Oculto"),
+              },
+              {
+                header: "Estado",
+                value: (p: Product) => (p.activo ? "Activo" : "Inactivo"),
+              },
+            ]
+          : []),
+      ],
+    };
+  };
+
   const handleScanSuccess = (decodedText: string) => {
     setSearchTerm(decodedText);
     setShowScanner(false);
@@ -1697,9 +1768,13 @@ export function Products() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 flex-wrap">
             <Package className="w-5 h-5" />
             Lista de Productos
+            <ExportExcelButton
+              getData={getExcelData}
+              className="order-last ml-auto"
+            />
             {filteredProducts.length > 0 && (searchTerm || filterSucursal) && (
               <Badge variant="secondary" className="ml-2">
                 {filteredProducts.length} resultado(s)

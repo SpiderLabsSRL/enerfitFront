@@ -78,6 +78,8 @@ import {
   type ResumenDetallado,
 } from "@/api/SalesControlapi";
 import { useToast } from "@/hooks/use-toast";
+import { ExportExcelButton } from "@/components/ExportExcelButton";
+import { fetchAllPages, parseExcelDate, type ExcelExport } from "@/lib/exportExcel";
 
 const PAGE_SIZE = 20;
 
@@ -894,6 +896,57 @@ export function SalesControl() {
     }
   };
 
+  // Exporta la pestaña activa con los filtros aplicados (todas las páginas)
+  const getExcelData = async (): Promise<ExcelExport<SaleRecord>> => {
+    const tipo = selectedTipo;
+    const filters = buildFiltersForBackend();
+    const rows = await fetchAllPages<SaleRecord>(
+      async (page) => {
+        const res = await getSales({ ...filters, tipo }, page, 200);
+        return { rows: res.sales, totalPages: res.pagination.totalPages };
+      },
+      (sale) => sale.id
+    );
+    const esServicio = tipo === "servicio";
+    const nombreTipo = esServicio ? "Servicios" : "Productos";
+    const formasPago = { efectivo: "Efectivo", qr: "QR", mixto: "Mixto" };
+
+    return {
+      fileName: `Ventas_${nombreTipo}`,
+      sheetName: nombreTipo,
+      title: `Control de Ventas - ${nombreTipo}`,
+      filters: [`Filtros: ${getFilterDescriptionForModal()}`],
+      rows,
+      columns: [
+        { header: "Fecha", value: (s) => parseExcelDate(s.fecha), type: "datetime", width: 20 },
+        { header: "Sucursal", value: (s) => s.sucursal },
+        ...(esServicio
+          ? [{ header: "Cliente", value: (s: SaleRecord) => s.cliente, width: 28 }]
+          : []),
+        { header: "Empleado", value: (s) => s.empleado, width: 26 },
+        {
+          header: nombreTipo,
+          value: (s) =>
+            parseItems(s.items)
+              .map((i) => `${i.nombre} x${i.cantidad}`)
+              .join("\n") || s.detalle,
+          width: 40,
+        },
+        { header: "Subtotal (Bs.)", value: (s) => s.subtotal, type: "money", total: true },
+        { header: "Descuento (Bs.)", value: (s) => s.descuento, type: "money", total: true },
+        { header: "Total (Bs.)", value: (s) => s.total, type: "money", total: true },
+        { header: "Forma de pago", value: (s) => formasPago[s.formaPago] || s.formaPago },
+        { header: "Efectivo (Bs.)", value: (s) => s.efectivo, type: "money", total: true },
+        { header: "QR (Bs.)", value: (s) => s.qr, type: "money", total: true },
+        {
+          header: "Motivo descuento",
+          value: (s) => s.justificacionDescuento || s.descripcionDescuento,
+          width: 28,
+        },
+      ],
+    };
+  };
+
   const formatDetail = (items: SaleItem[] | any) => {
     const arr = parseItems(items);
     if (arr.length === 0)
@@ -975,7 +1028,7 @@ export function SalesControl() {
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:justify-end sm:w-auto">
+        <div className="grid grid-cols-2 gap-2 w-full sm:flex sm:justify-end sm:w-auto">
           <Button
             variant="default" size="sm" onClick={abrirResumenModal}
             disabled={loadingResumen}
@@ -995,6 +1048,11 @@ export function SalesControl() {
             <Filter className="h-3.5 w-3.5 mr-1 flex-shrink-0" />
             <span className="truncate">Filtros</span>
           </Button>
+          <ExportExcelButton
+            getData={getExcelData}
+            disabled={loading}
+            className="h-9 text-[10px] sm:text-xs md:text-sm px-2 sm:px-3"
+          />
           <Button
             variant="default" size="sm" onClick={recargarTodo} disabled={loading}
             className="h-9 text-[10px] sm:text-xs md:text-sm px-2 sm:px-3"
