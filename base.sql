@@ -376,10 +376,16 @@ CREATE TABLE movimientos_caja (
     fecha TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('America/La_Paz', NOW()),
     venta_servicio_id INTEGER,
     venta_producto_id INTEGER,
+    -- Auditoría de edición (solo admin puede editar movimientos del día)
+    editado_por INTEGER,
+    editado_en TIMESTAMP WITH TIME ZONE,
+    monto_original DECIMAL(10,2),
+    descripcion_original TEXT,
     FOREIGN KEY (caja_id) REFERENCES cajas(id) ON DELETE CASCADE,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE RESTRICT,
     FOREIGN KEY (venta_servicio_id) REFERENCES ventas_servicios(id) ON DELETE SET NULL,
-    FOREIGN KEY (venta_producto_id) REFERENCES ventas_productos(id) ON DELETE SET NULL
+    FOREIGN KEY (venta_producto_id) REFERENCES ventas_productos(id) ON DELETE SET NULL,
+    FOREIGN KEY (editado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 );
 
 -- ============================================================
@@ -578,6 +584,10 @@ COMMENT ON TABLE cupones IS 'Cupones de descuento para servicios y productos';
 COMMENT ON COLUMN cupones.empleado_id IS 'Empleado al que pertenece el cupón. NULL = cupón general.';
 COMMENT ON TABLE cupon_sucursal IS 'Sucursales donde aplica cada cupón';
 COMMENT ON TABLE movimientos_caja IS 'Todos los movimientos de dinero por caja';
+COMMENT ON COLUMN movimientos_caja.editado_por IS 'Usuario (admin) que editó el movimiento por última vez. NULL = nunca editado.';
+COMMENT ON COLUMN movimientos_caja.editado_en IS 'Fecha/hora de la última edición';
+COMMENT ON COLUMN movimientos_caja.monto_original IS 'Monto registrado originalmente, antes de la primera edición';
+COMMENT ON COLUMN movimientos_caja.descripcion_original IS 'Descripción registrada originalmente, antes de la primera edición';
 COMMENT ON TABLE objetivos_mensuales IS 'Objetivos de ventas mensuales por sucursal';
 COMMENT ON COLUMN objetivos_mensuales.mes IS 'Mes en formato YYYY-MM (ej: 2024-03)';
 COMMENT ON COLUMN registros_acceso.inscripcion_id IS 'Inscripción específica a la que corresponde el acceso (para bloquear doble ingreso por día por inscripción).';

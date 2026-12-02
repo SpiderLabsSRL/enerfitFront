@@ -36,6 +36,12 @@ interface BackendTransaction {
   fecha: string;
   usuario_id: number;
   empleado_nombre: string;
+  venta_servicio_id?: number | null;
+  venta_producto_id?: number | null;
+  editado_por_nombre?: string | null;
+  editado_en?: string | null;
+  monto_original?: string | null;
+  descripcion_original?: string | null;
 }
 
 export interface Transaction {
@@ -47,6 +53,11 @@ export interface Transaction {
   date: string;
   usuarioId: number;
   empleadoNombre: string;
+  esDeVenta?: boolean;
+  editadoPorNombre?: string | null;
+  editadoEn?: string | null;
+  montoOriginal?: number | null;
+  descripcionOriginal?: string | null;
 }
 
 interface BackendCashBoxStatus {
@@ -112,7 +123,9 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  // El login guarda el token en sessionStorage; localStorage como respaldo
+  const token =
+    sessionStorage.getItem("token") || localStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -234,6 +247,16 @@ export const getTransactionsByCashBox = async (
         usuarioId: transaction.usuario_id,
         empleadoNombre:
           transaction.empleado_nombre || `Usuario ${transaction.usuario_id}`,
+        esDeVenta: Boolean(
+          transaction.venta_servicio_id || transaction.venta_producto_id
+        ),
+        editadoPorNombre: transaction.editado_por_nombre ?? null,
+        editadoEn: transaction.editado_en ?? null,
+        montoOriginal:
+          transaction.monto_original != null
+            ? parseFloat(transaction.monto_original)
+            : null,
+        descripcionOriginal: transaction.descripcion_original ?? null,
       })
     );
 
@@ -331,5 +354,24 @@ export const getLactobarTransactions = async (
   } catch (error) {
     console.error("Error fetching lactobar transactions:", error);
     throw new Error("No se pudieron cargar las transacciones del lactobar");
+  }
+};
+
+// ============================================
+// EDITAR MOVIMIENTO DEL DÍA (solo admin)
+// ============================================
+export const updateTransaction = async (
+  transactionId: number,
+  data: { monto?: number; descripcion?: string }
+): Promise<void> => {
+  try {
+    await api.put(`/cash/transactions/${transactionId}`, data);
+  } catch (error: any) {
+    console.error("❌ Error updating transaction:", error);
+    throw new Error(
+      error.response?.data?.error ||
+        error.response?.data?.message ||
+        "No se pudo editar el movimiento"
+    );
   }
 };

@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useUser } from "@/contexts/UserContext";
+import { EditedTransactionNote } from "@/components/EditedTransactionNote";
 import {
   Transaction,
   TransactionRequest,
@@ -686,6 +687,11 @@ export function NewTransaction() {
                         <p className="text-xs text-muted-foreground">
                           {formatDate(transaction.fecha)}
                         </p>
+                        <EditedTransactionNote
+                          edit={transaction}
+                          montoActual={transaction.monto}
+                          descripcionActual={transaction.descripcion}
+                        />
                       </div>
                     </div>
                     <div className="text-right">

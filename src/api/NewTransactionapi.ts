@@ -12,6 +12,10 @@ export interface BackendTransaction {
   usuario_id: number;
   nombre_caja?: string;
   nombre_usuario?: string;
+  editado_por_nombre?: string | null;
+  editado_en?: string | null;
+  monto_original?: string | null;
+  descripcion_original?: string | null;
 }
 
 export interface Transaction {
@@ -24,6 +28,10 @@ export interface Transaction {
   idUsuario: number;
   nombreCaja?: string;
   nombreUsuario?: string;
+  editadoPorNombre?: string | null;
+  editadoEn?: string | null;
+  montoOriginal?: number | null;
+  descripcionOriginal?: string | null;
 }
 
 export interface TransactionRequest {
@@ -165,6 +173,13 @@ function mapBackendTransaction(transaction: BackendTransaction): Transaction {
     idCaja: transaction.caja_id,
     idUsuario: transaction.usuario_id,
     nombreCaja: transaction.nombre_caja,
-    nombreUsuario: transaction.nombre_usuario
+    nombreUsuario: transaction.nombre_usuario,
+    editadoPorNombre: transaction.editado_por_nombre ?? null,
+    editadoEn: transaction.editado_en ?? null,
+    montoOriginal:
+      transaction.monto_original != null
+        ? parseFloat(transaction.monto_original)
+        : null,
+    descripcionOriginal: transaction.descripcion_original ?? null,
   };
 }

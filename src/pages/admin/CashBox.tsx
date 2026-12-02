@@ -30,6 +30,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { useUser } from "@/contexts/UserContext";
+import { EditedTransactionNote } from "@/components/EditedTransactionNote";
 import { Input } from "@/components/ui/input";
 import {
   format,
@@ -58,6 +69,7 @@ import {
   CalendarIcon,
   ArrowUp,
   ArrowDown,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -71,6 +83,7 @@ import {
   FilterTotals,
   TransactionTypeFilter,
   SortOrder,
+  updateTransaction,
 } from "@/api/CashApi";
 import { cn } from "@/lib/utils";
 import { ExportExcelButton } from "@/components/ExportExcelButton";
@@ -285,6 +298,15 @@ export function CashBox() {
 
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // --- Edición de movimientos (solo admin) ---
+  const { user } = useUser();
+  const isAdmin = (user?.rol || "").toLowerCase().trim() === "admin";
+  const [editingTransaction, setEditingTransaction] =
+    useState<Transaction | null>(null);
+  const [editMonto, setEditMonto] = useState("");
+  const [editDescripcion, setEditDescripcion] = useState("");
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [pageSize] = useState(20);
 
   const [filterTotals, setFilterTotals] = useState<FilterTotals>({
@@ -578,6 +600,67 @@ export function CashBox() {
       style: "currency",
       currency: "BOB",
     }).format(amount);
+  };
+
+  // La fecha viene como "DD/MM/YYYY, HH:MM:SS" (hora Bolivia)
+  const isFromToday = (date: string) =>
+    date?.startsWith(format(new Date(), "dd/MM/yyyy"));
+
+  const canEditTransaction = (t: Transaction) =>
+    isAdmin &&
+    (t.type === "ingreso" || t.type === "egreso") &&
+    isFromToday(t.date);
+
+  const abrirEdicion = (t: Transaction) => {
+    setEditingTransaction(t);
+    setEditMonto(t.amount.toString());
+    setEditDescripcion(t.description || "");
+  };
+
+  const cerrarEdicion = () => {
+    if (isSavingEdit) return;
+    setEditingTransaction(null);
+  };
+
+  const guardarEdicion = async () => {
+    if (!editingTransaction) return;
+
+    const monto = parseFloat(editMonto);
+    const descripcion = editDescripcion.trim();
+
+    if (!Number.isFinite(monto) || monto <= 0) {
+      toast.error("El monto debe ser mayor a 0");
+      return;
+    }
+    if (!descripcion) {
+      toast.error("La descripción no puede estar vacía");
+      return;
+    }
+
+    const payload: { monto?: number; descripcion?: string } = {};
+    if (Math.abs(monto - editingTransaction.amount) >= 0.005)
+      payload.monto = monto;
+    if (descripcion !== editingTransaction.description)
+      payload.descripcion = descripcion;
+
+    if (Object.keys(payload).length === 0) {
+      setEditingTransaction(null);
+      return;
+    }
+
+    try {
+      setIsSavingEdit(true);
+      await updateTransaction(editingTransaction.idTransaccion, payload);
+      toast.success("Movimiento actualizado");
+      setEditingTransaction(null);
+      await cargarInformacionCaja();
+      await cargarTotalesFiltro();
+      await cargarTransacciones(currentPage);
+    } catch (err: any) {
+      toast.error(err.message || "No se pudo editar el movimiento");
+    } finally {
+      setIsSavingEdit(false);
+    }
   };
 
   const translateTransactionType = (type: string) => {
@@ -1166,14 +1249,29 @@ export function CashBox() {
                         <p className="text-xs break-words">
                           {transaction.description}
                         </p>
+                        <EditedTransactionNote
+                          edit={transaction}
+                          montoActual={transaction.amount}
+                          descripcionActual={transaction.description}
+                        />
                       </div>
 
                       <div className="border-t pt-2 flex items-center gap-1 text-xs text-muted-foreground">
                         <User className="h-3 w-3 flex-shrink-0" />
-                        <span className="truncate">
+                        <span className="truncate flex-1">
                           {transaction.empleadoNombre ||
                             `ID: ${transaction.usuarioId}`}
                         </span>
+                        {canEditTransaction(transaction) && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => abrirEdicion(transaction)}
+                          >
+                            <Pencil className="h-3 w-3 mr-1" /> Editar
+                          </Button>
+                        )}
                       </div>
                     </div>
                   );
@@ -1214,6 +1312,9 @@ export function CashBox() {
                       <TableHead className="min-w-[100px] text-right text-xs">
                         Monto
                       </TableHead>
+                      {isAdmin && (
+                        <TableHead className="w-[60px] text-xs" />
+                      )}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1232,8 +1333,13 @@ export function CashBox() {
                             {translateTransactionType(transaction.type)}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-xs max-w-[200px] break-words">
+                        <TableCell className="text-xs max-w-[260px] break-words">
                           {transaction.description}
+                          <EditedTransactionNote
+                            edit={transaction}
+                            montoActual={transaction.amount}
+                            descripcionActual={transaction.description}
+                          />
                         </TableCell>
                         <TableCell className="text-xs">
                           <div className="flex items-center gap-1">
@@ -1259,6 +1365,21 @@ export function CashBox() {
                             {formatCurrency(transaction.amount)}
                           </span>
                         </TableCell>
+                        {isAdmin && (
+                          <TableCell className="text-right">
+                            {canEditTransaction(transaction) && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0"
+                                title="Editar movimiento"
+                                onClick={() => abrirEdicion(transaction)}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -1270,6 +1391,75 @@ export function CashBox() {
           )}
         </CardContent>
       </Card>
+
+      {/* Diálogo de edición (solo admin) */}
+      <Dialog
+        open={!!editingTransaction}
+        onOpenChange={(open) => !open && cerrarEdicion()}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Editar movimiento</DialogTitle>
+            <DialogDescription>
+              {editingTransaction &&
+                `${translateTransactionType(editingTransaction.type)} · ${
+                  editingTransaction.date
+                } · ${editingTransaction.empleadoNombre}`}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="edit-monto">Monto (Bs)</Label>
+              <Input
+                id="edit-monto"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={editMonto}
+                onChange={(e) => setEditMonto(e.target.value)}
+                disabled={isSavingEdit || editingTransaction?.esDeVenta}
+              />
+              {editingTransaction?.esDeVenta && (
+                <p className="text-xs text-muted-foreground">
+                  Este movimiento viene de una venta. El monto se corrige desde
+                  Control de Ventas; aquí solo puedes cambiar la descripción.
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit-descripcion">Descripción</Label>
+              <Textarea
+                id="edit-descripcion"
+                rows={3}
+                value={editDescripcion}
+                onChange={(e) => setEditDescripcion(e.target.value)}
+                disabled={isSavingEdit}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Si cambias el monto, el saldo de la caja se recalcula
+              automáticamente.
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={cerrarEdicion}
+              disabled={isSavingEdit}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={guardarEdicion} disabled={isSavingEdit}>
+              {isSavingEdit && (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              )}
+              Guardar cambios
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Estilos scrollbar */}
       <style>{`

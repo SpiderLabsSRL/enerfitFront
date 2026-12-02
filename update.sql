@@ -585,3 +585,9 @@ CREATE INDEX idx_mov_fechas_insc_usuario ON movimientos_fechas_inscripcion(usuar
 CREATE INDEX idx_mov_fechas_insc_fecha ON movimientos_fechas_inscripcion(fecha DESC);
 
 COMMENT ON TABLE movimientos_fechas_inscripcion IS 'Auditoría de cambios de fechas (inicio/vencimiento) en inscripciones';
+-- Auditoría de edición de movimientos de caja (el backend también lo aplica al iniciar)
+ALTER TABLE movimientos_caja
+  ADD COLUMN IF NOT EXISTS editado_por INTEGER REFERENCES usuarios(id),
+  ADD COLUMN IF NOT EXISTS editado_en TIMESTAMP WITH TIME ZONE,
+  ADD COLUMN IF NOT EXISTS monto_original NUMERIC,
+  ADD COLUMN IF NOT EXISTS descripcion_original TEXT;
