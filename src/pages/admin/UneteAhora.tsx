@@ -266,10 +266,10 @@ export function UneteAhora() {
   }, [formData.ci, formData.celular]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background via-secondary to-black flex items-center justify-center relative overflow-hidden">
+    <div className="py-20 sm:py-28 bg-gradient-to-b from-background via-[hsl(150_40%_12%)] to-background flex items-center justify-center relative overflow-hidden">
       {/* Fondo decorativo */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
+        <div className="absolute top-1/4 -left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl" />
         <div className="absolute bottom-1/4 -right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
       </div>
 
@@ -315,10 +315,13 @@ export function UneteAhora() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, ease: "easeOut" }}
-              className="relative text-3xl sm:text-4xl font-black tracking-tight"
+              className="relative tracking-tight"
             >
-              <span className="relative inline-block bg-gradient-to-r from-primary via-primary/90 to-primary bg-clip-text text-transparent drop-shadow-[0_0_20px_rgba(250,204,21,0.5)]">
-                SAVAGE FITNESS CLUB
+              <span className="block text-xs font-semibold tracking-[0.3em] uppercase text-primary mb-2 font-landing">
+                Área de socios
+              </span>
+              <span className="font-display uppercase tracking-wide text-5xl sm:text-6xl font-normal">
+                Tu <span className="text-gold">membresía</span>
               </span>
             </motion.h1>
 

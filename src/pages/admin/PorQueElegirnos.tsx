@@ -40,71 +40,71 @@ export function PorQueElegirnos() {
   ];
 
   return (
-    <section className="py-12">
-      <div className="container mx-auto px-4">
-        {/* Encabezado compacto */}
-        <div className="text-center mb-8">
-          <h2 className="text-3xl md:text-4xl font-bold mb-3">
-            ¿Por qué elegirnos?
-          </h2>
-          <p className="text-muted-foreground max-w-2xl mx-auto">
-            Más que levantar peso aquí construimos hábitos, salud y confianza. Un espacio diseñado para retarte hoy, cuidarte mañana y celebrar cada pequeño avance. ¡Suda, sonríe y transforma tu energía!
-          </p>
-        </div>
-
-        {/* Info de ubicación compacta */}
-        <div className="max-w-2xl mx-auto mb-10 bg-secondary/50 backdrop-blur-sm rounded-xl p-4 border border-border">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
-                <MapPin className="h-4 w-4 text-primary" />
-              </div>
-              <div className="text-center sm:text-left">
-                <h3 className="font-semibold text-sm mb-1">{gymInfo.name}</h3>
-                <p className="text-muted-foreground text-xs">
-                  {gymInfo.address}
-                </p>
-              </div>
-            </div>
+    <section className="py-16 sm:py-24 relative overflow-hidden landing-grain">
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-0 right-1/4 w-[30rem] h-[30rem] bg-primary/10 rounded-full blur-[110px]" />
+      </div>
+      <div className="container mx-auto px-4 relative z-10">
+        {/* Encabezado */}
+        <div className="grid lg:grid-cols-2 gap-6 lg:gap-12 items-end mb-10 sm:mb-14">
+          <div>
+            <span className="block text-xs font-semibold tracking-[0.3em] uppercase text-primary mb-3">
+              Nuestras instalaciones
+            </span>
+            <h2 className="font-display uppercase text-5xl sm:text-6xl md:text-7xl tracking-wide leading-[0.95]">
+              ¿Por qué <span className="text-gold">elegirnos?</span>
+            </h2>
+          </div>
+          <div>
+            <p className="text-foreground/70 leading-relaxed mb-5">
+              Más que levantar peso aquí construimos hábitos, salud y confianza.
+              Un espacio diseñado para retarte hoy, cuidarte mañana y celebrar
+              cada pequeño avance. ¡Suda, sonríe y transforma tu energía!
+            </p>
             <a
               href={gymInfo.mapLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/80 transition-colors duration-200 text-sm font-medium flex items-center gap-2 whitespace-nowrap"
+              className="group inline-flex items-center gap-3 rounded-full border border-primary/40 bg-primary/10 pl-2 pr-5 py-2 hover:bg-primary hover:text-primary-foreground transition-all"
             >
-              <MapPin className="h-5 w-5 text-primary-foreground flex-shrink-0 -mt-0.5" />
-              Ver en Maps
+              <span className="w-9 h-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center group-hover:bg-primary-foreground group-hover:text-primary transition-colors">
+                <MapPin className="h-4 w-4" />
+              </span>
+              <span className="text-left">
+                <span className="block text-sm font-semibold">Ver ubicación en Maps</span>
+                <span className="block text-xs opacity-70">Av. Simón López 275, Cochabamba</span>
+              </span>
             </a>
           </div>
         </div>
 
         {/* Grid de características */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {porQueElegirnos.map((item, index) => (
             <div
               key={index}
-              className="group relative overflow-hidden rounded-lg bg-secondary/30 border border-border hover:border-primary/30 transition-all duration-300"
+              className="group relative overflow-hidden rounded-2xl border border-white/10 hover:border-primary/60 transition-all duration-300 aspect-[4/5] hover:-translate-y-1 hover:shadow-[0_20px_50px_-15px_hsl(39_48%_57%/0.4)]"
             >
-              <div className="aspect-square overflow-hidden">
-                <img
-                  src={gymInfo.images[index]}
-                  alt={item.title}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-background/70 via-background/30 to-transparent" />
-                <div className="absolute top-3 right-3">
-                  <div className="w-8 h-8 rounded-full bg-primary/20 backdrop-blur-sm flex items-center justify-center">
-                    <Check className="h-4 w-4 text-primary" />
-                  </div>
-                </div>
+              <img
+                src={gymInfo.images[index]}
+                alt={item.title}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/10" />
+              <div className="absolute top-4 left-4 font-display text-5xl text-gold leading-none">
+                0{index + 1}
               </div>
-              <div className="p-3 sm:p-4">
-                <h3 className="font-semibold mb-1 text-xs sm:text-sm">
+              <div className="absolute top-4 right-4 w-9 h-9 rounded-full bg-primary/90 flex items-center justify-center shadow-lg">
+                <Check className="h-5 w-5 text-primary-foreground" />
+              </div>
+              <div className="absolute bottom-0 left-0 right-0 p-5">
+                <h3 className="font-display uppercase text-2xl tracking-wide leading-tight mb-2">
                   {item.title}
                 </h3>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-foreground/70 text-sm leading-relaxed">
                   {item.description}
                 </p>
+                <div className="mt-3 h-0.5 w-10 bg-primary transition-all duration-300 group-hover:w-20" />
               </div>
             </div>
           ))}

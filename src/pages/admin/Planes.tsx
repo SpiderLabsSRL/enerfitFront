@@ -231,11 +231,11 @@ export function Planes() {
   // RENDER
   // ============================================
   return (
-    <section className="py-8 sm:py-12 bg-gradient-to-b from-secondary to-background relative overflow-hidden">
+    <section className="py-16 sm:py-24 bg-gradient-to-b from-background via-[hsl(150_45%_14%)] to-background relative overflow-hidden landing-grain">
       {/* Fondo decorativo */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
+        <div className="absolute top-1/4 -left-1/4 w-[30rem] h-[30rem] bg-primary/10 rounded-full blur-[110px]" />
+        <div className="absolute bottom-0 -right-1/4 w-[30rem] h-[30rem] bg-secondary/25 rounded-full blur-[110px]" />
       </div>
 
       <div className="container mx-auto px-4 relative z-10">
@@ -249,9 +249,9 @@ export function Planes() {
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black mb-3 text-foreground tracking-tight">
+            <h1 className="font-display uppercase text-5xl sm:text-6xl md:text-7xl mb-3 text-foreground tracking-wide">
               Nuestros{" "}
-              <span className="bg-gradient-to-r from-primary via-primary/90 to-primary bg-clip-text text-transparent">
+              <span className="text-gold">
                 Planes
               </span>
             </h1>
@@ -458,7 +458,7 @@ function PlanCard({
   return (
     <Card
       className={cn(
-        "relative overflow-hidden border transition-all duration-300 w-[280px] sm:w-[320px] flex-shrink-0 hover:shadow-xl group flex flex-col bg-card/80 backdrop-blur-sm snap-center",
+        "relative overflow-hidden border transition-all duration-300 w-[280px] sm:w-[320px] flex-shrink-0 group flex flex-col bg-gradient-to-b from-card to-[hsl(140_12%_8%)] backdrop-blur-sm snap-center rounded-2xl hover:-translate-y-1.5 hover:border-primary/70 hover:shadow-[0_20px_50px_-15px_hsl(39_48%_57%/0.45)]",
         colorClasses.border,
         hoveredCard === plan.id.toString()
           ? "scale-[1.02] " + colorClasses.glow
@@ -468,14 +468,15 @@ function PlanCard({
       onMouseLeave={() => setHoveredCard(null)}
     >
       {/* Barra superior de color */}
-      <div className={cn("h-1 bg-gradient-to-r", colorClasses.gradient)} />
+      <div className="h-1.5 bg-gold" />
+      <div className="absolute -top-16 -right-16 w-40 h-40 rounded-full bg-primary/15 blur-3xl pointer-events-none" />
 
       {/* Efecto shine */}
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
 
       <CardHeader className="pb-3 pt-4 px-5 relative z-10">
         <div className="flex justify-between items-start gap-2">
-          <CardTitle className="text-lg sm:text-xl font-bold text-foreground flex-1 leading-tight">
+          <CardTitle className="font-display uppercase text-2xl sm:text-3xl font-normal tracking-wide text-foreground flex-1 leading-none">
             {plan.nombre}
           </CardTitle>
           {plan.multisucursal && (
@@ -498,9 +499,9 @@ function PlanCard({
 
       <CardContent className="space-y-4 relative z-10 flex-1 flex flex-col px-5 pb-5">
         {/* Precio + Duración */}
-        <div className="text-center py-3 rounded-xl bg-input/30 border border-border/50">
-          <div className="text-3xl sm:text-4xl font-black text-primary mb-1 leading-none">
-            Bs. {plan.precio.toFixed(2)}
+        <div className="text-center py-4 rounded-xl bg-black/30 border border-primary/25">
+          <div className="font-display text-5xl sm:text-6xl text-gold mb-1 leading-none tracking-wide">
+            <span className="text-2xl align-top mr-1">Bs.</span>{plan.precio.toFixed(2)}
           </div>
           <div className="text-muted-foreground text-xs flex items-center justify-center gap-1.5 mt-1.5">
             <Clock className="h-3.5 w-3.5" />

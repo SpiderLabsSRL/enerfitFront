@@ -295,11 +295,11 @@ export function Tienda() {
   // RENDER
   // ============================================
   return (
-    <section className="py-8 sm:py-12 bg-gradient-to-b from-secondary to-background relative overflow-hidden">
+    <section className="py-16 sm:py-24 bg-gradient-to-b from-background via-[hsl(140_12%_7%)] to-background relative overflow-hidden landing-grain">
       {/* Fondo decorativo */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -right-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
+        <div className="absolute top-1/4 -left-1/4 w-[30rem] h-[30rem] bg-primary/10 rounded-full blur-[110px]" />
+        <div className="absolute bottom-0 -right-1/4 w-[30rem] h-[30rem] bg-secondary/25 rounded-full blur-[110px]" />
       </div>
 
       <div className="container mx-auto px-3 sm:px-4 relative z-10">
@@ -316,9 +316,9 @@ export function Tienda() {
             <div className="p-2.5 rounded-xl bg-gradient-to-br from-primary/20 to-primary/10 border border-primary/20">
               <ShoppingBag className="h-7 w-7 text-primary" />
             </div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-foreground tracking-tight">
+            <h1 className="font-display uppercase text-5xl sm:text-6xl md:text-7xl text-foreground tracking-wide">
               SAVAGE FITNESS CLUB{" "}
-              <span className="bg-gradient-to-r from-primary via-primary/90 to-primary bg-clip-text text-transparent">
+              <span className="text-gold">
                 STORE
               </span>
             </h1>
