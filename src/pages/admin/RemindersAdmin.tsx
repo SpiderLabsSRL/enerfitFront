@@ -338,13 +338,13 @@ export function RemindersAdmin() {
           <Card>
             <CardHeader>
               <CardTitle>Nuevos Miembros</CardTitle>
-              <CardDescription>Envía mensajes de bienvenida a nuevos miembros registrados hoy</CardDescription>
+              <CardDescription>Envía mensajes de bienvenida a nuevos miembros registrados en los últimos 3 días</CardDescription>
             </CardHeader>
             <CardContent>
               {loading.newMembers ? (
                 renderLoadingState()
               ) : newMembers.length === 0 ? (
-                renderEmptyState("No hay nuevos miembros registrados hoy.")
+                renderEmptyState("No hay nuevos miembros registrados en los últimos 3 días.")
               ) : (
                 <div className="space-y-4">
                   {newMembers.map((member) => (
