@@ -453,7 +453,8 @@ function PlanCard({
   };
 
   const hasDescription = plan.descripcion && plan.descripcion.trim() !== "";
-  const hasHorario = plan.hasTimeRange && plan.startTime && plan.endTime;
+  const horarios = plan.hasTimeRange ? plan.timeRanges : [];
+  const hasHorario = horarios.length > 0;
 
   return (
     <Card
@@ -562,11 +563,18 @@ function PlanCard({
           >
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground uppercase tracking-wide">
               <Clock className={cn("h-3.5 w-3.5", colorClasses.icon)} />
-              <span>Disponibilidad</span>
+              <span>{horarios.length > 1 ? "Horarios" : "Disponibilidad"}</span>
             </div>
 
-            <div className="text-sm font-bold text-foreground">
-              {plan.startTime.slice(0, 5)} - {plan.endTime.slice(0, 5)}
+            <div className="flex flex-col gap-0.5">
+              {horarios.map((h) => (
+                <div
+                  key={`${h.startTime}-${h.endTime}`}
+                  className="text-sm font-bold text-foreground"
+                >
+                  {h.startTime.slice(0, 5)} - {h.endTime.slice(0, 5)}
+                </div>
+              ))}
             </div>
 
             {plan.hasSpecificDays && plan.specificDays.length > 0 ? (

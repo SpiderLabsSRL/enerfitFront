@@ -27,6 +27,7 @@ interface BackendPlan {
   hasTimeRange?: boolean;
   startTime?: string | null;
   endTime?: string | null;
+  timeRanges?: { startTime: string; endTime: string }[];
   hasSpecificDays?: boolean;
   specificDays?: string[];
 }
@@ -54,6 +55,7 @@ export interface Plan {
   hasTimeRange: boolean;
   startTime: string | null;
   endTime: string | null;
+  timeRanges: { startTime: string; endTime: string }[];
   hasSpecificDays: boolean;
   specificDays: string[];
 }
@@ -122,6 +124,12 @@ const mapBackendPlan = (plan: BackendPlan): Plan => ({
   hasTimeRange: plan.hasTimeRange || false,
   startTime: plan.startTime || null,
   endTime: plan.endTime || null,
+  timeRanges:
+    plan.timeRanges && plan.timeRanges.length > 0
+      ? plan.timeRanges
+      : plan.startTime && plan.endTime
+      ? [{ startTime: plan.startTime.slice(0, 5), endTime: plan.endTime.slice(0, 5) }]
+      : [],
   hasSpecificDays: plan.hasSpecificDays || false,
   specificDays: plan.specificDays || [],
 });

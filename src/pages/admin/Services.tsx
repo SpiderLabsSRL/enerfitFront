@@ -50,6 +50,7 @@ import {
   Eye,
   FileText,
   Info,
+  X,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -65,6 +66,7 @@ import {
   type Sucursal,
   type ServiceType,
   type ServiceFormData,
+  type TimeRange,
 } from "../../api/Servicesapi";
 
 // ============================================
@@ -103,6 +105,118 @@ const WEEKDAYS = [
 
 type TipoDuracionLocal = "dias" | "meses" | "";
 
+// ============================================
+// HELPERS: rangos de horario (varios turnos)
+// ============================================
+const DEFAULT_RANGE: TimeRange = { startTime: "09:00", endTime: "18:00" };
+
+const timeToMinutes = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+
+// Rangos de un servicio, con compatibilidad para datos antiguos (startTime/endTime)
+const getServiceRanges = (service: Service): TimeRange[] => {
+  if (service.timeRanges && service.timeRanges.length > 0) return service.timeRanges;
+  if (service.startTime && service.endTime) {
+    return [{ startTime: service.startTime.slice(0, 5), endTime: service.endTime.slice(0, 5) }];
+  }
+  return [];
+};
+
+const validateRanges = (ranges: TimeRange[]): string | null => {
+  if (ranges.length === 0) return "Agregue al menos un rango de horario";
+  for (const r of ranges) {
+    if (!r.startTime || !r.endTime) return "Seleccione la hora de inicio y fin de cada rango";
+    if (timeToMinutes(r.startTime) >= timeToMinutes(r.endTime)) {
+      return `En el rango ${r.startTime} - ${r.endTime} la hora de inicio debe ser menor a la hora de fin`;
+    }
+  }
+  const sorted = [...ranges].sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+  for (let i = 1; i < sorted.length; i++) {
+    if (timeToMinutes(sorted[i].startTime) < timeToMinutes(sorted[i - 1].endTime)) {
+      return `Los rangos ${sorted[i - 1].startTime} - ${sorted[i - 1].endTime} y ${sorted[i].startTime} - ${sorted[i].endTime} se superponen`;
+    }
+  }
+  return null;
+};
+
+// Editor de varios rangos (turnos) de horario
+function TimeRangesEditor({
+  ranges,
+  onChange,
+}: {
+  ranges: TimeRange[];
+  onChange: (ranges: TimeRange[]) => void;
+}) {
+  const rangeError = validateRanges(ranges);
+
+  const update = (index: number, field: keyof TimeRange, value: string) =>
+    onChange(ranges.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
+
+  const addRange = () => {
+    const last = ranges[ranges.length - 1];
+    // Propone un turno de 1 hora justo después del último
+    const fmt = (m: number) =>
+      `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    const latestEnd = Math.max(0, ...ranges.map((r) => timeToMinutes(r.endTime || "00:00")));
+    let next: TimeRange = DEFAULT_RANGE;
+    if (ranges.length > 0) {
+      const start = Math.min(latestEnd + 60, 23 * 60);
+      const end = Math.min(start + 60, 23 * 60 + 59);
+      next = { startTime: fmt(start), endTime: fmt(end) };
+    }
+    onChange([...ranges, next]);
+  };
+
+  return (
+    <div className="space-y-3 pl-6">
+      {ranges.map((range, index) => (
+        <div key={index} className="flex items-end gap-2 rounded-md border p-2">
+          <div className="grid grid-cols-2 gap-2 flex-1">
+            <div className="space-y-1">
+              <Label className="text-xs">Turno {index + 1} · Inicio</Label>
+              <TimePicker
+                value={range.startTime}
+                onChange={(value) => update(index, "startTime", value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Fin</Label>
+              <TimePicker
+                value={range.endTime}
+                onChange={(value) => update(index, "endTime", value)}
+              />
+            </div>
+          </div>
+          {ranges.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="text-destructive shrink-0"
+              onClick={() => onChange(ranges.filter((_, i) => i !== index))}
+              aria-label={`Quitar turno ${index + 1}`}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      ))}
+      {rangeError && (
+        <p className="text-sm text-red-500 flex items-center gap-1">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          {rangeError}
+        </p>
+      )}
+      <Button type="button" variant="outline" size="sm" onClick={addRange} className="gap-1">
+        <Plus className="h-3.5 w-3.5" />
+        Agregar otro horario
+      </Button>
+    </div>
+  );
+}
+
 interface ServiceFormDataLocal extends Omit<ServiceFormData, "tipoDuracion"> {
   tipoDuracion: TipoDuracionLocal;
 }
@@ -133,6 +247,7 @@ export function Services() {
     hasTimeRange: false,
     startTime: "09:00",
     endTime: "18:00",
+    timeRanges: [DEFAULT_RANGE],
     hasSpecificDays: false,
     specificDays: [],
     requiredPeopleEnabled: false,
@@ -202,6 +317,7 @@ export function Services() {
       hasTimeRange: false,
       startTime: "09:00",
       endTime: "18:00",
+      timeRanges: [DEFAULT_RANGE],
       hasSpecificDays: false,
       specificDays: [],
       requiredPeopleEnabled: false,
@@ -262,19 +378,9 @@ export function Services() {
     ) {
       return "La cantidad de duración debe ser mayor a 0";
     }
-    if (formData.hasTimeRange && (!formData.startTime || !formData.endTime)) {
-      return "Seleccione la hora de inicio y fin";
-    }
-    if (formData.hasTimeRange && formData.startTime && formData.endTime) {
-      const startMinutes =
-        parseInt(formData.startTime.split(":")[0]) * 60 +
-        parseInt(formData.startTime.split(":")[1]);
-      const endMinutes =
-        parseInt(formData.endTime.split(":")[0]) * 60 +
-        parseInt(formData.endTime.split(":")[1]);
-      if (startMinutes >= endMinutes) {
-        return "La hora de inicio debe ser menor a la hora de fin";
-      }
+    if (formData.hasTimeRange) {
+      const rangeError = validateRanges(formData.timeRanges);
+      if (rangeError) return rangeError;
     }
     if (formData.hasSpecificDays && formData.specificDays.length === 0) {
       return "Seleccione al menos un día disponible";
@@ -450,6 +556,10 @@ export function Services() {
       hasTimeRange: service.hasTimeRange || false,
       startTime: service.startTime || "09:00",
       endTime: service.endTime || "18:00",
+      timeRanges:
+        getServiceRanges(service).length > 0
+          ? getServiceRanges(service)
+          : [DEFAULT_RANGE],
       hasSpecificDays: service.hasSpecificDays || false,
       specificDays: service.specificDays || [],
       requiredPeopleEnabled: service.requiredPeopleEnabled || false,
@@ -601,13 +711,16 @@ export function Services() {
                   </Label>
                   <div className="flex flex-wrap gap-2">
                     {service.hasTimeRange &&
-                      service.startTime &&
-                      service.endTime && (
-                        <Badge variant="secondary" className="gap-1">
+                      getServiceRanges(service).map((r) => (
+                        <Badge
+                          key={`${r.startTime}-${r.endTime}`}
+                          variant="secondary"
+                          className="gap-1"
+                        >
                           <Clock className="h-3 w-3" />
-                          {service.startTime} - {service.endTime}
+                          {r.startTime} - {r.endTime}
                         </Badge>
-                      )}
+                      ))}
                     {service.hasSpecificDays &&
                       service.specificDays &&
                       service.specificDays.length > 0 && (
@@ -804,12 +917,17 @@ export function Services() {
         {/* Horario */}
         {(service.hasTimeRange || service.hasSpecificDays) && (
           <div className="flex flex-wrap gap-1">
-            {service.hasTimeRange && service.startTime && service.endTime && (
-              <Badge variant="secondary" className="text-[10px] gap-1">
-                <Clock className="h-2.5 w-2.5" />
-                {service.startTime} - {service.endTime}
-              </Badge>
-            )}
+            {service.hasTimeRange &&
+              getServiceRanges(service).map((r) => (
+                <Badge
+                  key={`${r.startTime}-${r.endTime}`}
+                  variant="secondary"
+                  className="text-[10px] gap-1"
+                >
+                  <Clock className="h-2.5 w-2.5" />
+                  {r.startTime} - {r.endTime}
+                </Badge>
+              ))}
             {service.hasSpecificDays &&
               service.specificDays &&
               service.specificDays.length > 0 && (
@@ -1186,26 +1304,12 @@ export function Services() {
                 </div>
 
                 {formData.hasTimeRange && (
-                  <div className="grid grid-cols-2 gap-4 pl-6">
-                    <div className="space-y-2">
-                      <Label htmlFor="startTime">Hora de inicio</Label>
-                      <TimePicker
-                        value={formData.startTime}
-                        onChange={(value) =>
-                          setFormData((prev) => ({ ...prev, startTime: value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="endTime">Hora de fin</Label>
-                      <TimePicker
-                        value={formData.endTime}
-                        onChange={(value) =>
-                          setFormData((prev) => ({ ...prev, endTime: value }))
-                        }
-                      />
-                    </div>
-                  </div>
+                  <TimeRangesEditor
+                    ranges={formData.timeRanges}
+                    onChange={(timeRanges) =>
+                      setFormData((prev) => ({ ...prev, timeRanges }))
+                    }
+                  />
                 )}
 
                 <div className="flex items-center justify-between">
@@ -1427,6 +1531,12 @@ export function Services() {
                 </div>
               )}
 
+              {validateForm() && (
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Info className="h-3 w-3 shrink-0" />
+                  {validateForm()}
+                </p>
+              )}
               <div className="flex flex-col sm:flex-row gap-2 pt-4">
                 <Button
                   onClick={handleAddService}
@@ -1731,32 +1841,12 @@ export function Services() {
               </div>
 
               {formData.hasTimeRange && (
-                <div className="grid grid-cols-2 gap-4 pl-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="editStartTime">Hora de inicio</Label>
-                    <TimePicker
-                      value={formData.startTime}
-                      onChange={(value) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          startTime: value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="editEndTime">Hora de fin</Label>
-                    <TimePicker
-                      value={formData.endTime}
-                      onChange={(value) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          endTime: value,
-                        }))
-                      }
-                    />
-                  </div>
-                </div>
+                <TimeRangesEditor
+                  ranges={formData.timeRanges}
+                  onChange={(timeRanges) =>
+                    setFormData((prev) => ({ ...prev, timeRanges }))
+                  }
+                />
               )}
 
               <div className="flex items-center justify-between">
@@ -1984,6 +2074,12 @@ export function Services() {
               </div>
             )}
 
+            {validateForm() && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <Info className="h-3 w-3 shrink-0" />
+                {validateForm()}
+              </p>
+            )}
             <div className="flex flex-col sm:flex-row gap-2 pt-4">
               <Button
                 onClick={handleEditService}

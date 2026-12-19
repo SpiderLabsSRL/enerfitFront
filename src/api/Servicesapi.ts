@@ -2,6 +2,12 @@ import axios from "axios";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
+// Un turno/rango horario del servicio (ej. 08:00 - 09:00)
+export interface TimeRange {
+  startTime: string;
+  endTime: string;
+}
+
 // Interfaces completas
 export interface Service {
   id: string;
@@ -19,6 +25,7 @@ export interface Service {
   hasTimeRange?: boolean;
   startTime?: string;
   endTime?: string;
+  timeRanges?: TimeRange[];
   hasSpecificDays?: boolean;
   specificDays?: string[];
   requiredPeopleEnabled?: boolean;
@@ -50,6 +57,7 @@ export interface ServiceFormData {
   hasTimeRange: boolean;
   startTime: string;
   endTime: string;
+  timeRanges: TimeRange[];
   hasSpecificDays: boolean;
   specificDays: string[];
   requiredPeopleEnabled: boolean;
@@ -101,6 +109,7 @@ const buildServicePayload = (serviceData: ServiceFormData) => {
     hasTimeRange: serviceData.hasTimeRange,
     startTime: serviceData.hasTimeRange ? serviceData.startTime : undefined,
     endTime: serviceData.hasTimeRange ? serviceData.endTime : undefined,
+    timeRanges: serviceData.hasTimeRange ? serviceData.timeRanges : [],
     hasSpecificDays: serviceData.hasSpecificDays,
     specificDays: serviceData.hasSpecificDays ? serviceData.specificDays : undefined,
     requiredPeopleEnabled: serviceData.requiredPeopleEnabled,
