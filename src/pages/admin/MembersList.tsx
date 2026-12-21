@@ -625,8 +625,8 @@ export function MembersList() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const skipPageEffectRef = useRef(true);
 
-  const canEditDates =
-    userData?.rol === "admin" || userData?.rol === "recepcionista";
+  // Solo el admin puede modificar fechas de servicios
+  const canEditDates = userData?.rol === "admin";
   const canEditCoach =
     userData?.rol === "admin" || userData?.rol === "recepcionista";
   const canDeleteMembers = userData?.rol === "admin";

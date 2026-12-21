@@ -21,6 +21,8 @@ export function Pendientes() {
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [userData, setUserData] = useState<any>(null);
+  // Solo el admin puede cancelar/eliminar pagos pendientes
+  const canCancelPagos = userData?.rol === "admin";
   const [selectedPago, setSelectedPago] = useState<PagoPendiente | null>(null);
   const [showPagoDialog, setShowPagoDialog] = useState(false);
   const [showConfirmPagoDialog, setShowConfirmPagoDialog] = useState(false);
@@ -345,7 +347,7 @@ export function Pendientes() {
                     <TableHead>Pagado</TableHead>
                     <TableHead>Pendiente</TableHead>
                     <TableHead>Agregar Pago</TableHead>
-                    <TableHead>Acciones</TableHead>
+                    {canCancelPagos && <TableHead>Acciones</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -377,16 +379,18 @@ export function Pendientes() {
                           Pago
                         </Button>
                       </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleOpenCancelDialog(pago.id)}
-                          disabled={pago.estado !== 'pendiente' || processing !== null}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+                      {canCancelPagos && (
+                        <TableCell>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleOpenCancelDialog(pago.id)}
+                            disabled={pago.estado !== 'pendiente' || processing !== null}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -476,16 +480,18 @@ export function Pendientes() {
                       <Plus className="h-4 w-4 mr-1" />
                       Agregar Pago
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenCancelDialog(pago.id)}
-                      disabled={pago.estado !== 'pendiente' || processing !== null}
-                      className="flex-1"
-                    >
-                      <Trash2 className="h-4 w-4 mr-1" />
-                      Cancelar
-                    </Button>
+                    {canCancelPagos && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleOpenCancelDialog(pago.id)}
+                        disabled={pago.estado !== 'pendiente' || processing !== null}
+                        className="flex-1"
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Cancelar
+                      </Button>
+                    )}
                   </div>
                 </div>
               </CardContent>
