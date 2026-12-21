@@ -42,6 +42,7 @@ export interface ResumenReporte {
   serviciosVendidos: number;
   productosVendidos: number;
   ingresosTotales: number;
+  ingresosProductos?: number;
   minutosAtraso: number;
   tendenciaServicios: string;
   tendenciaProductos: string;

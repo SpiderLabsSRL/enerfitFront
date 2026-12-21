@@ -1381,24 +1381,27 @@ export function Products() {
                 </div>
               </div>
 
-              <div className="w-full md:w-64">
-                <Select value={filterSucursal} onValueChange={setFilterSucursal}>
-                  <SelectTrigger>
-                    <div className="flex items-center gap-2">
-                      <Filter className="h-4 w-4" />
-                      <SelectValue placeholder="Todas las sucursales" />
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Todas las sucursales</SelectItem>
-                    {sucursales.map((sucursal) => (
-                      <SelectItem key={sucursal.id} value={sucursal.id}>
-                        {sucursal.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              {/* Solo mostrar el filtro de sucursal si hay más de una */}
+              {sucursales.length > 1 && (
+                <div className="w-full md:w-64">
+                  <Select value={filterSucursal} onValueChange={setFilterSucursal}>
+                    <SelectTrigger>
+                      <div className="flex items-center gap-2">
+                        <Filter className="h-4 w-4" />
+                        <SelectValue placeholder="Todas las sucursales" />
+                      </div>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas las sucursales</SelectItem>
+                      {sucursales.map((sucursal) => (
+                        <SelectItem key={sucursal.id} value={sucursal.id}>
+                          {sucursal.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               {(searchTerm || filterSucursal) && (
                 <Button variant="ghost" onClick={clearFilters} size="sm">

@@ -148,7 +148,8 @@ function FiltrosCompactos({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {user?.rol === "admin" && (
+      {/* Solo mostrar el filtro de sucursal si hay más de una */}
+      {user?.rol === "admin" && sucursales.length > 1 && (
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-primary" />
           <Select value={selectedSucursal} onValueChange={onSucursalChange}>
@@ -235,22 +236,24 @@ function FiltroInscripciones({
         </Select>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Building2 className="h-4 w-4 text-primary" />
-        <Select value={selectedSucursalInscripciones} onValueChange={onSucursalInscripcionesChange}>
-          <SelectTrigger className="w-[160px] h-8 text-sm">
-            <SelectValue placeholder="Todas las sucursales" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las sucursales</SelectItem>
-            {sucursales.map((sucursal: Sucursal) => (
-              <SelectItem key={sucursal.id} value={sucursal.id}>
-                {sucursal.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {sucursales.length > 1 && (
+        <div className="flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-primary" />
+          <Select value={selectedSucursalInscripciones} onValueChange={onSucursalInscripcionesChange}>
+            <SelectTrigger className="w-[160px] h-8 text-sm">
+              <SelectValue placeholder="Todas las sucursales" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las sucursales</SelectItem>
+              {sucursales.map((sucursal: Sucursal) => (
+                <SelectItem key={sucursal.id} value={sucursal.id}>
+                  {sucursal.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
     </div>
   );
 }
@@ -307,22 +310,24 @@ function FiltroMovimientosFechas({
         </Select>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Building2 className="h-4 w-4 text-primary" />
-        <Select value={selectedSucursal} onValueChange={onSucursalChange}>
-          <SelectTrigger className="w-[160px] h-8 text-sm">
-            <SelectValue placeholder="Todas las sucursales" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las sucursales</SelectItem>
-            {sucursales.map((sucursal: Sucursal) => (
-              <SelectItem key={sucursal.id} value={sucursal.id}>
-                {sucursal.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {sucursales.length > 1 && (
+        <div className="flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-primary" />
+          <Select value={selectedSucursal} onValueChange={onSucursalChange}>
+            <SelectTrigger className="w-[160px] h-8 text-sm">
+              <SelectValue placeholder="Todas las sucursales" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las sucursales</SelectItem>
+              {sucursales.map((sucursal: Sucursal) => (
+                <SelectItem key={sucursal.id} value={sucursal.id}>
+                  {sucursal.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
     </div>
   );
 }

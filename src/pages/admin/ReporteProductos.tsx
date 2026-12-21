@@ -142,17 +142,24 @@ function FiltrosCompactos({
   onSucursalChange,
   sucursales,
   user,
+  rangoInicio,
+  rangoFin,
+  onRangoInicioChange,
+  onRangoFinChange,
 }: any) {
   const filterOptions = [
     { value: "today", label: "Hoy" },
     { value: "yesterday", label: "Ayer" },
     { value: "thisWeek", label: "Semana" },
     { value: "thisMonth", label: "Mes" },
+    { value: "lastMonth", label: "Mes pasado" },
+    { value: "range", label: "Rango" },
   ];
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {user?.rol === "admin" && (
+      {/* Solo mostrar el filtro de sucursal si hay más de una */}
+      {user?.rol === "admin" && sucursales.length > 1 && (
         <div className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-primary" />
           <Select value={selectedSucursal} onValueChange={onSucursalChange}>
@@ -184,6 +191,26 @@ function FiltrosCompactos({
           </Button>
         ))}
       </div>
+
+      {dateFilterType === "range" && (
+        <div className="flex items-center gap-2">
+          <input
+            type="date"
+            value={rangoInicio}
+            max={rangoFin}
+            onChange={(e) => e.target.value && onRangoInicioChange(e.target.value)}
+            className="h-8 px-2 text-sm rounded-md border border-input bg-background"
+          />
+          <span className="text-sm text-muted-foreground">a</span>
+          <input
+            type="date"
+            value={rangoFin}
+            min={rangoInicio}
+            onChange={(e) => e.target.value && onRangoFinChange(e.target.value)}
+            className="h-8 px-2 text-sm rounded-md border border-input bg-background"
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -217,8 +244,20 @@ function FiltroMovimientosStock({ fechaInicio, fechaFin, onFechaInicioChange, on
 export function ReporteProductos() {
   const [dateFilterType, setDateFilterType] = useState<DateFilterType>("today");
   const [specificDate, setSpecificDate] = useState<Date>(getBoliviaDate());
-  const [startDate, setStartDate] = useState<Date>();
-  const [endDate, setEndDate] = useState<Date>();
+  // Rango personalizado: por defecto los últimos 30 días
+  const [rangoInicio, setRangoInicio] = useState<string>(() =>
+    addDaysToDateString(getBoliviaDateString(), -30)
+  );
+  const [rangoFin, setRangoFin] = useState<string>(() => getBoliviaDateString());
+  // new Date("YYYY-MM-DD") es medianoche UTC, así toISOString() conserva el mismo día
+  const startDate = useMemo(
+    () => (dateFilterType === "range" ? new Date(rangoInicio) : undefined),
+    [dateFilterType, rangoInicio]
+  );
+  const endDate = useMemo(
+    () => (dateFilterType === "range" ? new Date(rangoFin) : undefined),
+    [dateFilterType, rangoFin]
+  );
   const [selectedSucursal, setSelectedSucursal] = useState<string>("all");
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -437,6 +476,10 @@ export function ReporteProductos() {
           onSucursalChange={setSelectedSucursal}
           sucursales={sucursales}
           user={user}
+          rangoInicio={rangoInicio}
+          rangoFin={rangoFin}
+          onRangoInicioChange={setRangoInicio}
+          onRangoFinChange={setRangoFin}
         />
       </div>
 
@@ -458,7 +501,7 @@ export function ReporteProductos() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-primary">
-              Bs. {resumenData.ingresosTotales.toLocaleString()}
+              Bs. {(resumenData.ingresosProductos ?? 0).toLocaleString()}
             </div>
           </CardContent>
         </Card>
@@ -487,6 +530,11 @@ export function ReporteProductos() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
+            {desglosePorSucursal.size === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-6">
+                No hay ventas de productos en el periodo seleccionado.
+              </p>
+            )}
             {Array.from(desglosePorSucursal.entries()).map(([sucursalId, data]) => {
               const isExpanded = sucursalesExpandidas.has(sucursalId);
 
@@ -652,6 +700,11 @@ export function ReporteProductos() {
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
+            {productosData.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-6">
+                No hay ventas de productos en el periodo seleccionado.
+              </p>
+            )}
             {productosData.map((producto, index) => (
               <div key={producto.nombre} className="flex items-center justify-between p-3 border rounded-lg">
                 <div className="flex items-center gap-3">

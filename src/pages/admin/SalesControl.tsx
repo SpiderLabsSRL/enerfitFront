@@ -486,6 +486,8 @@ export function SalesControl() {
   });
 
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
+  // Solo mostrar el filtro de sucursal si hay más de una (sin contar "Todas")
+  const hayVariasSucursales = sucursales.filter((s) => s.id !== "all").length > 1;
   const [empleados, setEmpleados] = useState<Empleado[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingEmpleados, setLoadingEmpleados] = useState(false);
@@ -506,7 +508,7 @@ export function SalesControl() {
 
   const [selectedUsuario, setSelectedUsuario] = useState<string>("all");
   const [selectedMetodoPago, setSelectedMetodoPago] = useState<string>("all");
-  const [selectedTipo, setSelectedTipo] = useState<TipoTab>("producto");
+  const [selectedTipo, setSelectedTipo] = useState<TipoTab>("servicio");
 
   const [selectedSale, setSelectedSale] = useState<SaleRecord | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -1144,7 +1146,7 @@ export function SalesControl() {
                 </>
               )}
 
-              {esAdmin && (
+              {esAdmin && hayVariasSucursales && (
                 <div className="space-y-1">
                   <Label className="text-[10px] md:text-xs text-muted-foreground">Sucursal</Label>
                   <Select value={selectedSucursal} onValueChange={handleSucursalChange}>
@@ -1268,13 +1270,13 @@ export function SalesControl() {
         <CardContent className="px-2 md:px-6">
           <Tabs value={selectedTipo} onValueChange={handleTipoChange} className="w-full">
             <TabsList className="w-full grid grid-cols-2 mb-3 md:mb-4 max-w-md">
-              <TabsTrigger value="producto" className="gap-1 text-xs md:text-sm">
-                <Package className="h-3 w-3 flex-shrink-0" />
-                <span>Productos</span>
-              </TabsTrigger>
               <TabsTrigger value="servicio" className="gap-1 text-xs md:text-sm">
                 <Dumbbell className="h-3 w-3 flex-shrink-0" />
                 <span>Servicios</span>
+              </TabsTrigger>
+              <TabsTrigger value="producto" className="gap-1 text-xs md:text-sm">
+                <Package className="h-3 w-3 flex-shrink-0" />
+                <span>Productos</span>
               </TabsTrigger>
             </TabsList>
 

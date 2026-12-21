@@ -1362,7 +1362,7 @@ export function MembersList() {
               </Select>
             </div>
 
-            {userData?.rol === "admin" && (
+            {userData?.rol === "admin" && availableBranches.length > 1 && (
               <div>
                 <Select
                   value={sucursalFilter}
@@ -1450,7 +1450,7 @@ export function MembersList() {
                 </Select>
               </div>
 
-              {userData?.rol === "admin" && (
+              {userData?.rol === "admin" && availableBranches.length > 1 && (
                 <div>
                   <Label className="text-sm mb-1 block">Sucursal</Label>
                   <Select
