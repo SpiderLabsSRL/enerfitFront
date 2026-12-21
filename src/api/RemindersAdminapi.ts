@@ -54,6 +54,7 @@ export interface PersonForMessage {
   nombre: string;
   telefono: string;
   servicios: string[];
+  status: "active" | "inactive";
 }
 
 export interface ApiErrorResponse {

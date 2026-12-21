@@ -64,6 +64,7 @@ export function RemindersAdmin() {
   const [broadcastMessage, setBroadcastMessage] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [sentPersonaIds, setSentPersonaIds] = useState<Set<number>>(new Set());
 
   const { toast } = useToast();
@@ -280,12 +281,13 @@ export function RemindersAdmin() {
     const q = searchTerm.trim().toLowerCase();
     return allPersons
       .filter(p => !sentPersonaIds.has(p.personaId))
+      .filter(p => statusFilter === "all" || p.status === statusFilter)
       .filter(p =>
         !q ||
         p.nombre.toLowerCase().includes(q) ||
         (p.telefono || "").toLowerCase().includes(q)
       );
-  }, [allPersons, sentPersonaIds, searchTerm]);
+  }, [allPersons, sentPersonaIds, searchTerm, statusFilter]);
 
   const totalEnviados = sentPersonaIds.size;
   const totalPendientes = allPersons.length - sentPersonaIds.size;
@@ -505,6 +507,23 @@ export function RemindersAdmin() {
                     </div>
                   </div>
 
+                  {/* Filtro por estado (activo / inactivo) */}
+                  <div className="w-full sm:w-44">
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(v) => setStatusFilter(v as "all" | "active" | "inactive")}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Filtrar por estado" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">Todos los estados</SelectItem>
+                        <SelectItem value="active">Activos</SelectItem>
+                        <SelectItem value="inactive">Inactivos</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
                   {/* Buscador */}
                   <div className="relative w-full sm:w-64">
                     <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -527,6 +546,8 @@ export function RemindersAdmin() {
                     ? serviceFilter !== "all"
                       ? `No hay personas inscritas en el servicio "${serviceFilter}" en esta sucursal.`
                       : "No hay personas inscritas en esta sucursal."
+                    : statusFilter !== "all" && allPersons.some(p => !sentPersonaIds.has(p.personaId))
+                    ? `No hay miembros ${statusFilter === "active" ? "activos" : "inactivos"} pendientes con estos filtros.`
                     : "¡Listo! Ya enviaste el mensaje a todas las personas. Pulsa 'Reiniciar lista' si quieres volver a mostrarlas."
                 )
               ) : (
@@ -541,7 +562,15 @@ export function RemindersAdmin() {
                           <User className="w-4 h-4 text-primary" />
                         </div>
                         <div className="min-w-0">
-                          <p className="font-medium truncate">{person.nombre}</p>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <p className="font-medium truncate">{person.nombre}</p>
+                            <Badge
+                              variant={person.status === "active" ? "default" : "destructive"}
+                              className="text-[10px] flex-shrink-0"
+                            >
+                              {person.status === "active" ? "Activo" : "Inactivo"}
+                            </Badge>
+                          </div>
                           <p className="text-sm text-muted-foreground">
                             {person.telefono || "Sin teléfono"}
                           </p>
