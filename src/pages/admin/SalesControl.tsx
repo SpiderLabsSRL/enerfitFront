@@ -103,7 +103,8 @@ type DateFilterType =
 
 type TipoTab = "producto" | "servicio";
 
-function isSaleWithinLastWeek(fechaStr: string): boolean {
+// Misma regla que el backend: ventas del mes actual o de los últimos 7 días
+function isSaleAnulable(fechaStr: string): boolean {
   try {
     const parts = fechaStr.split(", ");
     if (parts.length < 1) return false;
@@ -119,8 +120,9 @@ function isSaleWithinLastWeek(fechaStr: string): boolean {
     const todayMonth = Number(todayParts.find((p) => p.type === "month")?.value);
     const todayDay = Number(todayParts.find((p) => p.type === "day")?.value);
     const today = Date.UTC(todayYear, todayMonth - 1, todayDay);
-    const daysAgo = (today - saleDate) / 86400000;
-    return daysAgo >= 0 && daysAgo <= 7;
+    const firstOfMonth = Date.UTC(todayYear, todayMonth - 1, 1);
+    const weekAgo = today - 7 * 86400000;
+    return saleDate <= today && saleDate >= Math.min(firstOfMonth, weekAgo);
   } catch {
     return false;
   }
@@ -773,10 +775,10 @@ export function SalesControl() {
       });
       return;
     }
-    if (!isSaleWithinLastWeek(sale.fecha)) {
+    if (!isSaleAnulable(sale.fecha)) {
       toast({
         title: "No se puede anular",
-        description: "Solo se pueden anular ventas realizadas hoy o hasta 7 días atrás.",
+        description: "Solo se pueden anular ventas del mes actual o de los últimos 7 días.",
         variant: "destructive",
       });
       return;
@@ -962,13 +964,13 @@ export function SalesControl() {
 
   const renderAnularButton = (sale: SaleRecord) => {
     if (!esAdmin) return null;
-    if (!isSaleWithinLastWeek(sale.fecha)) {
+    if (!isSaleAnulable(sale.fecha)) {
       return (
         <Button
           variant="ghost"
           size="icon"
           disabled
-          title="Solo se pueden anular ventas de hasta 7 días atrás"
+          title="Solo se pueden anular ventas del mes actual o de los últimos 7 días"
           className="h-7 w-7 md:h-8 md:w-8 opacity-40"
         >
           <Lock className="h-3 w-3 md:h-4 md:w-4" />
@@ -1576,7 +1578,7 @@ export function SalesControl() {
                 </div>
               )}
 
-              {esAdmin && isSaleWithinLastWeek(selectedSale.fecha) && (
+              {esAdmin && isSaleAnulable(selectedSale.fecha) && (
                 <div className="pt-2 border-t">
                   <Button variant="destructive" className="w-full" onClick={() => handleOpenAnular(selectedSale)}>
                     <Trash2 className="h-4 w-4 mr-2" />
@@ -1627,6 +1629,12 @@ export function SalesControl() {
                       <li>Se eliminará la venta y su detalle</li>
                       <li>Se eliminarán las inscripciones asociadas</li>
                       <li>La persona NO se elimina</li>
+                      {!/pago de deuda|abono/i.test(saleToAnular.descripcionDescuento || "") && (
+                        <li>
+                          Si tuvo pagos posteriores de deuda, también se eliminarán y su
+                          efectivo se descontará de la caja
+                        </li>
+                      )}
                     </>
                   )}
                   {(saleToAnular.efectivo || 0) > 0 && (

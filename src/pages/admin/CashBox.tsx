@@ -607,6 +607,7 @@ export function CashBox() {
     date?.startsWith(format(new Date(), "dd/MM/yyyy"));
 
   const canEditTransaction = (t: Transaction) =>
+    !(t.description || "").endsWith("(venta anulada)") &&
     isAdmin &&
     (t.type === "ingreso" || t.type === "egreso") &&
     isFromToday(t.date);
