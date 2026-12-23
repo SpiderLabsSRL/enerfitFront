@@ -21,6 +21,7 @@ export const buildMensajeVencimiento = (
 // ============================================================
 export interface NewMember {
   id: string;
+  personaId: number;
   nombre: string;
   telefono: string;
   servicio: string;
@@ -30,6 +31,7 @@ export interface NewMember {
 
 export interface ExpiringMember {
   id: string;
+  personaId: number;
   nombre: string;
   telefono: string;
   servicio: string;

@@ -40,6 +40,26 @@ import {
 import { getStoredUserData } from "@/api/loginapi";
 
 const SENT_STORAGE_KEY = "reminders_sent_persona_ids";
+const SENT_REMINDERS_STORAGE_KEY = "reminders_sent_bienvenida_vencimiento";
+
+type ReminderType = "bienvenida" | "vencimiento";
+
+// Identifica cada recordatorio por persona + servicio + fecha (no por `id`, que
+// depende de la posición en la lista). Así, quien tiene dos servicios o renueva
+// su membresía sigue apareciendo por el recordatorio que aún no se envió.
+const reminderKey = (member: NewMember | ExpiringMember, type: ReminderType) => {
+  const fecha = "fechaVencimiento" in member ? member.fechaVencimiento : member.fechaRegistro;
+  return `${type}|${member.personaId}|${member.servicio}|${fecha}`;
+};
+
+const loadSentReminders = (): Set<string> => {
+  try {
+    const raw = sessionStorage.getItem(SENT_REMINDERS_STORAGE_KEY);
+    return new Set<string>(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+};
 
 export function RemindersAdmin() {
   const [newMembers, setNewMembers] = useState<NewMember[]>([]);
@@ -67,7 +87,18 @@ export function RemindersAdmin() {
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [sentPersonaIds, setSentPersonaIds] = useState<Set<number>>(new Set());
 
+  // ----- Recordatorios ya enviados en "Bienvenida" y "Vencimiento" -----
+  const [sentReminders, setSentReminders] = useState<Set<string>>(loadSentReminders);
+
   const { toast } = useToast();
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SENT_REMINDERS_STORAGE_KEY, JSON.stringify(Array.from(sentReminders)));
+    } catch {
+      // ignorar
+    }
+  }, [sentReminders]);
 
   // Cargar lista de IDs ya enviados desde sessionStorage
   useEffect(() => {
@@ -202,15 +233,16 @@ export function RemindersAdmin() {
     setEditingMessage('');
   };
 
-  const sendMessage = async (member: NewMember | ExpiringMember | BirthdayMember, type: 'bienvenida' | 'vencimiento') => {
+  const sendMessage = async (member: NewMember | ExpiringMember, type: ReminderType) => {
     try {
       // ✅ Enviamos el teléfono TAL CUAL (con +, espacios, etc.)
       // sendWhatsAppMessage internamente lo normaliza a solo dígitos para wa.me
       await sendWhatsAppMessage(member.telefono || '', member.mensaje);
+      setSentReminders(prev => new Set(prev).add(reminderKey(member, type)));
 
       toast({
         title: "Mensaje preparado",
-        description: `Mensaje de ${type} preparado para ${member.nombre}. Se abrirá WhatsApp Web.`
+        description: `Mensaje de ${type} preparado para ${member.nombre}. Se abrió WhatsApp Web y se eliminó de la lista.`
       });
     } catch (error: any) {
       toast({
@@ -220,6 +252,17 @@ export function RemindersAdmin() {
       });
     }
   };
+
+  const handleResetReminders = (type: ReminderType) => {
+    setSentReminders(prev => new Set(Array.from(prev).filter(key => !key.startsWith(`${type}|`))));
+    toast({
+      title: "Lista reiniciada",
+      description: "Todas las personas vuelven a aparecer en la lista.",
+    });
+  };
+
+  const pendingNewMembers = newMembers.filter(m => !sentReminders.has(reminderKey(m, "bienvenida")));
+  const pendingExpiringMembers = expiringMembers.filter(m => !sentReminders.has(reminderKey(m, "vencimiento")));
 
   // ---------- Sección "Enviar Mensaje" ----------
   const markAsSent = (personaId: number) => {
@@ -305,6 +348,28 @@ export function RemindersAdmin() {
     </div>
   );
 
+  const renderReminderBar = (type: ReminderType, total: number, pendientes: number) => {
+    const enviados = total - pendientes;
+    return (
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        <Badge variant="secondary">Pendientes: {pendientes}</Badge>
+        <Badge variant="default">Enviados: {enviados}</Badge>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => handleResetReminders(type)}
+          disabled={enviados === 0}
+        >
+          <RotateCcw className="w-4 h-4 mr-1" />
+          Reiniciar lista
+        </Button>
+      </div>
+    );
+  };
+
+  const mensajeTodosEnviados =
+    "¡Listo! Ya enviaste el mensaje a todas las personas. Pulsa 'Reiniciar lista' si quieres volver a mostrarlas.";
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -343,13 +408,17 @@ export function RemindersAdmin() {
               <CardDescription>Envía mensajes de bienvenida a nuevos miembros registrados en los últimos 3 días</CardDescription>
             </CardHeader>
             <CardContent>
+              {!loading.newMembers && newMembers.length > 0 &&
+                renderReminderBar("bienvenida", newMembers.length, pendingNewMembers.length)}
               {loading.newMembers ? (
                 renderLoadingState()
               ) : newMembers.length === 0 ? (
                 renderEmptyState("No hay nuevos miembros registrados en los últimos 3 días.")
+              ) : pendingNewMembers.length === 0 ? (
+                renderEmptyState(mensajeTodosEnviados)
               ) : (
                 <div className="space-y-4">
-                  {newMembers.map((member) => (
+                  {pendingNewMembers.map((member) => (
                     <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex items-center gap-4">
                         <div>
@@ -391,13 +460,17 @@ export function RemindersAdmin() {
               <CardDescription>Envía recordatorios a miembros con membresías próximas a vencer</CardDescription>
             </CardHeader>
             <CardContent>
+              {!loading.expiringMembers && expiringMembers.length > 0 &&
+                renderReminderBar("vencimiento", expiringMembers.length, pendingExpiringMembers.length)}
               {loading.expiringMembers ? (
                 renderLoadingState()
               ) : expiringMembers.length === 0 ? (
                 renderEmptyState("No hay membresías próximas a vencer en los próximos 3 días.")
+              ) : pendingExpiringMembers.length === 0 ? (
+                renderEmptyState(mensajeTodosEnviados)
               ) : (
                 <div className="space-y-4">
-                  {expiringMembers.map((member) => (
+                  {pendingExpiringMembers.map((member) => (
                     <div key={member.id} className="flex items-center justify-between p-4 border rounded-lg">
                       <div className="flex items-center gap-4">
                         <div>
