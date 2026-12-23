@@ -45,6 +45,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { ExportExcelButton } from "@/components/ExportExcelButton";
+import { parseExcelDate, type ExcelExport } from "@/lib/exportExcel";
+import { format, startOfMonth } from "date-fns";
+import { es } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import {
   UserPlus,
@@ -76,12 +86,14 @@ import {
   getRegistrosMes,
   getInscritosCoach,
   mesActual,
+  addMeses,
   formatMes,
   ultimosMeses,
   type Coach,
   type CoachCreateRequest,
   type RegistroMes,
   type Inscrito,
+  type PeriodoFiltro,
 } from "@/api/CouchApi";
 import { getBranches, type Branch } from "@/api/EmployeeApi";
 
@@ -118,12 +130,191 @@ const emptyInlineEdit: InlineEditState = {
   value: "",
 };
 
+type FiltroTipo = "este_mes" | "mes_pasado" | "mes" | "fecha" | "rango";
+
+const aDia = (fecha: Date) => format(fecha, "yyyy-MM-dd");
+const formatDia = (dia: string) => dia.split("-").reverse().join("/");
+
+function SelectorFecha({
+  value,
+  onChange,
+  minDate,
+}: {
+  value: Date;
+  onChange: (fecha: Date) => void;
+  minDate?: Date;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          className="w-full justify-start text-left font-normal"
+        >
+          <CalendarDays className="mr-2 h-4 w-4" />
+          {format(value, "dd/MM/yyyy")}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          locale={es}
+          selected={value}
+          defaultMonth={value}
+          disabled={minDate ? { before: minDate } : undefined}
+          onSelect={(fecha) => {
+            if (fecha) onChange(fecha);
+            setOpen(false);
+          }}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+interface PersonaInscrita {
+  personaId: number;
+  nombre: string;
+  ci: string;
+  /** De la más antigua a la más reciente */
+  inscripciones: Inscrito[];
+}
+
+// Una persona puede inscribirse varias veces en el periodo: se agrupan todas
+function agruparPorPersona(inscritos: Inscrito[]): PersonaInscrita[] {
+  const personas = new Map<number, PersonaInscrita>();
+  inscritos.forEach((i) => {
+    const persona = personas.get(i.personaId);
+    if (persona) persona.inscripciones.push(i);
+    else
+      personas.set(i.personaId, {
+        personaId: i.personaId,
+        nombre: i.nombre,
+        ci: i.ci,
+        inscripciones: [i],
+      });
+  });
+  const lista = Array.from(personas.values());
+  lista.forEach((p) =>
+    p.inscripciones.sort(
+      (a, b) =>
+        a.diaVenta.localeCompare(b.diaVenta) || a.detalleId - b.detalleId
+    )
+  );
+  return lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
+
+interface FilaExcel {
+  coach: string;
+  inscrito: Inscrito;
+  veces: number;
+  fechas: string;
+}
+
+// Una fila por inscripción; las fechas de la persona se repiten en cada una
+function filasExcel(coach: Coach, inscritos: Inscrito[]): FilaExcel[] {
+  return agruparPorPersona(inscritos).flatMap((p) => {
+    const dias = Array.from(new Set(p.inscripciones.map((i) => i.diaVenta)));
+    return p.inscripciones.map((inscrito) => ({
+      coach: `${coach.nombres} ${coach.apellidos}`,
+      inscrito,
+      veces: p.inscripciones.length,
+      fechas: dias.map(formatDia).join(", "),
+    }));
+  });
+}
+
+function armarExcel(
+  titulo: string,
+  filtros: string[],
+  rows: FilaExcel[]
+): ExcelExport<FilaExcel> {
+  return {
+    fileName: titulo,
+    sheetName: "Inscritos",
+    title: titulo,
+    filters: filtros,
+    rows,
+    columns: [
+      { header: "Coach", value: (r) => r.coach, width: 26 },
+      { header: "Persona", value: (r) => r.inscrito.nombre, width: 30 },
+      { header: "CI", value: (r) => r.inscrito.ci, width: 14 },
+      { header: "Servicio", value: (r) => r.inscrito.servicioNombre, width: 26 },
+      { header: "Sucursal", value: (r) => r.inscrito.sucursalNombre, width: 20 },
+      {
+        header: "Fecha de inscripción",
+        value: (r) => parseExcelDate(r.inscrito.diaVenta),
+        type: "date",
+        width: 14,
+      },
+      {
+        header: "Tipo",
+        value: (r) => (r.inscrito.tipo === "nueva" ? "Nueva" : "Reinscripción"),
+        width: 15,
+      },
+      {
+        header: "Total venta (Bs.)",
+        value: (r) => r.inscrito.totalVenta,
+        type: "money",
+        width: 14,
+      },
+      {
+        header: "Inscripciones en el periodo",
+        value: (r) => r.veces,
+        type: "integer",
+        width: 15,
+      },
+      {
+        header: "Todas sus fechas en el periodo",
+        value: (r) => r.fechas,
+        width: 36,
+      },
+    ],
+  };
+}
+
 export function Couch() {
   const [coaches, setCoaches] = useState<Coach[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [mesSel, setMesSel] = useState<string>(mesActual());
+  const [cargaInicial, setCargaInicial] = useState(true);
+
+  // Filtro de periodo
+  const [filtroTipo, setFiltroTipo] = useState<FiltroTipo>("este_mes");
+  const [mesEspecifico, setMesEspecifico] = useState<string>(mesActual());
+  const [fecha, setFecha] = useState<Date>(() => new Date());
+  const [desde, setDesde] = useState<Date>(() => startOfMonth(new Date()));
+  const [hasta, setHasta] = useState<Date>(() => new Date());
+
+  // Mes elegido, o "" si se filtra por fecha o rango. La meta y el adelanto
+  // son mensuales, por eso solo se muestran cuando hay un mes.
+  const mesSel =
+    filtroTipo === "este_mes"
+      ? mesActual()
+      : filtroTipo === "mes_pasado"
+      ? addMeses(mesActual(), -1)
+      : filtroTipo === "mes"
+      ? mesEspecifico
+      : "";
+  const diaDesde = aDia(filtroTipo === "fecha" ? fecha : desde);
+  const diaHasta = aDia(filtroTipo === "fecha" ? fecha : hasta);
+
+  const periodo = useMemo<PeriodoFiltro>(
+    () => (mesSel ? { mes: mesSel } : { desde: diaDesde, hasta: diaHasta }),
+    [mesSel, diaDesde, diaHasta]
+  );
+  const periodoTexto = mesSel
+    ? formatMes(mesSel)
+    : diaDesde === diaHasta
+    ? formatDia(diaDesde)
+    : `${formatDia(diaDesde)} al ${formatDia(diaHasta)}`;
+
+  // Descartan respuestas atrasadas al cambiar rápido de filtro o de coach
+  const cargaRef = useRef(0);
+  const inscritosRef = useRef(0);
 
   // Cache: registros por coach
   const [registrosPorCoach, setRegistrosPorCoach] = useState<
@@ -165,13 +356,15 @@ export function Couch() {
   // ============================================
   // CARGA
   // ============================================
-  const loadData = async (mes: string = mesSel) => {
+  const loadData = async () => {
+    const carga = ++cargaRef.current;
     try {
       setIsLoading(true);
       const [coachesData, branchesData] = await Promise.all([
-        getCoaches(mes),
+        getCoaches(periodo),
         getBranches(),
       ]);
+      if (carga !== cargaRef.current) return;
       setCoaches(coachesData);
       setBranches(branchesData);
 
@@ -187,12 +380,15 @@ export function Couch() {
         })
       );
 
+      if (carga !== cargaRef.current) return;
       const map: Record<number, RegistroMes[]> = {};
       entries.forEach(([id, regs]) => {
         map[id] = regs;
       });
       setRegistrosPorCoach(map);
     } catch (e) {
+      if (carga !== cargaRef.current) return;
+      setCoaches([]); // no dejar cifras de otro periodo en pantalla
       toast({
         title: "Error",
         description:
@@ -200,27 +396,25 @@ export function Couch() {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      if (carga === cargaRef.current) {
+        setIsLoading(false);
+        setCargaInicial(false);
+      }
     }
   };
 
-  useEffect(() => {
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Al cambiar de mes → recargar (los stats cambian) y cerrar edición inline
+  // Al entrar y al cambiar de periodo → recargar (los stats cambian) y cerrar edición inline
   useEffect(() => {
     setInlineEdit(emptyInlineEdit);
-    loadData(mesSel);
+    loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mesSel]);
+  }, [periodo]);
 
   // ============================================
   // MESES DISPONIBLES
   // ============================================
   const mesesSelector = useMemo(() => {
-    const set = new Set<string>(ultimosMeses(12));
+    const set = new Set<string>(ultimosMeses(24));
     Object.values(registrosPorCoach).forEach((regs) =>
       regs.forEach((r) => set.add(r.mes))
     );
@@ -420,7 +614,10 @@ export function Couch() {
     setUpdatingStatus(id);
     try {
       const updated = await toggleCoachStatus(id);
-      setCoaches((prev) => prev.map((c) => (c.id === id ? updated : c)));
+      setCoaches((prev) => 
+        // Solo el estado: las cifras de la respuesta son del mes actual
+        prev.map((c) => (c.id === id ? { ...c, activo: updated.activo } : c))
+      );
       toast({ title: "Éxito", description: "Estado actualizado" });
     } catch {
       toast({
@@ -543,14 +740,17 @@ export function Couch() {
   // MODAL RESUMEN
   // ============================================
   const openViewModal = async (coach: Coach) => {
+    const carga = ++inscritosRef.current;
     setCoachVer(coach);
     setInscritosVer([]);
     setViewModalOpen(true);
     setLoadingInscritos(true);
     try {
-      const lista = await getInscritosCoach(coach.id, mesSel);
+      const lista = await getInscritosCoach(coach.id, periodo);
+      if (carga !== inscritosRef.current) return;
       setInscritosVer(lista);
     } catch (e) {
+      if (carga !== inscritosRef.current) return;
       toast({
         title: "Error",
         description:
@@ -560,9 +760,35 @@ export function Couch() {
         variant: "destructive",
       });
     } finally {
-      setLoadingInscritos(false);
+      if (carga === inscritosRef.current) setLoadingInscritos(false);
     }
   };
+
+  const personasVer = useMemo(
+    () => agruparPorPersona(inscritosVer),
+    [inscritosVer]
+  );
+
+  // ============================================
+  // EXCEL
+  // ============================================
+  const getExcelTodos = async () => {
+    const filas = await Promise.all(
+      filteredCoaches.map(async (c) =>
+        filasExcel(c, await getInscritosCoach(c.id, periodo))
+      )
+    );
+    const filtros = [`Periodo: ${periodoTexto}`];
+    if (searchTerm.trim()) filtros.push(`Búsqueda: ${searchTerm.trim()}`);
+    return armarExcel("Inscritos por coach", filtros, filas.flat());
+  };
+
+  const getExcelCoach = (coach: Coach) =>
+    armarExcel(
+      `Inscritos de ${coach.nombres} ${coach.apellidos}`,
+      [`Periodo: ${periodoTexto}`],
+      filasExcel(coach, inscritosVer)
+    );
 
   // ============================================
   // CONFIRM TEXT
@@ -590,7 +816,7 @@ export function Couch() {
   // ============================================
   // RENDER
   // ============================================
-  if (isLoading) {
+  if (cargaInicial) {
     return (
       <div className="flex justify-center items-center h-64 text-center">
         Cargando coaches...
@@ -819,25 +1045,73 @@ export function Couch() {
       {/* Selector de mes + buscador */}
       <Card>
         <CardContent className="pt-4">
-          <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3">
-            <div>
-              <Label className="text-xs mb-1 block">Mes</Label>
-              <Select value={mesSel} onValueChange={setMesSel}>
+          <div className="flex flex-col md:flex-row md:items-end gap-3">
+            <div className="md:w-52">
+              <Label className="text-xs mb-1 block">Periodo</Label>
+              <Select
+                value={filtroTipo}
+                onValueChange={(v) => setFiltroTipo(v as FiltroTipo)}
+              >
                 <SelectTrigger>
                   <CalendarDays className="h-4 w-4 mr-2" />
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {mesesSelector.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {formatMes(m)}
-                      {m === mesActual() ? " (actual)" : ""}
-                    </SelectItem>
-                  ))}
+                  <SelectItem value="este_mes">Este mes</SelectItem>
+                  <SelectItem value="mes_pasado">Mes pasado</SelectItem>
+                  <SelectItem value="mes">Mes específico</SelectItem>
+                  <SelectItem value="fecha">Fecha específica</SelectItem>
+                  <SelectItem value="rango">Rango de fechas</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div>
+            {filtroTipo === "mes" && (
+              <div className="md:w-48">
+                <Label className="text-xs mb-1 block">Mes</Label>
+                <Select value={mesEspecifico} onValueChange={setMesEspecifico}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mesesSelector.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {formatMes(m)}
+                        {m === mesActual() ? " (actual)" : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {filtroTipo === "fecha" && (
+              <div className="md:w-40">
+                <Label className="text-xs mb-1 block">Fecha</Label>
+                <SelectorFecha value={fecha} onChange={setFecha} />
+              </div>
+            )}
+            {filtroTipo === "rango" && (
+              <>
+                <div className="md:w-40">
+                  <Label className="text-xs mb-1 block">Desde</Label>
+                  <SelectorFecha
+                    value={desde}
+                    onChange={(d) => {
+                      setDesde(d);
+                      if (d > hasta) setHasta(d);
+                    }}
+                  />
+                </div>
+                <div className="md:w-40">
+                  <Label className="text-xs mb-1 block">Hasta</Label>
+                  <SelectorFecha
+                    value={hasta}
+                    onChange={setHasta}
+                    minDate={desde}
+                  />
+                </div>
+              </>
+            )}
+            <div className="flex-1">
               <Label className="text-xs mb-1 block">Buscar</Label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -849,6 +1123,11 @@ export function Couch() {
                 />
               </div>
             </div>
+            <ExportExcelButton
+              getData={getExcelTodos}
+              disabled={isLoading}
+              className="h-10"
+            />
           </div>
         </CardContent>
       </Card>
@@ -857,7 +1136,10 @@ export function Couch() {
       <Card className="hidden md:block">
         <CardHeader>
           <CardTitle className="text-base">
-            Coaches — {formatMes(mesSel)}
+            Coaches — {periodoTexto}
+            {isLoading && (
+              <Loader2 className="inline h-4 w-4 ml-2 animate-spin" />
+            )}
           </CardTitle>
           <CardDescription>
             Total: {filteredCoaches.length} coaches (
@@ -865,7 +1147,11 @@ export function Couch() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="rounded-md border overflow-x-auto">
+          <div
+            className={`rounded-md border overflow-x-auto ${
+              isLoading ? "opacity-50 pointer-events-none" : ""
+            }`}
+          >
             <Table>
               <TableHeader>
                 <TableRow>
@@ -873,9 +1159,9 @@ export function Couch() {
                   <TableHead>CI</TableHead>
                   <TableHead>Teléfono</TableHead>
                   <TableHead>Sucursal</TableHead>
-                  <TableHead>Meta</TableHead>
+                  {mesSel && <TableHead>Meta</TableHead>}
                   <TableHead>Inscritos</TableHead>
-                  <TableHead>Adelanto</TableHead>
+                  {mesSel && <TableHead>Adelanto</TableHead>}
                   <TableHead>Estado</TableHead>
                   <TableHead>Acciones</TableHead>
                 </TableRow>
@@ -923,6 +1209,7 @@ export function Couch() {
                         <TableCell>{coach.sucursalNombre || "-"}</TableCell>
 
                         {/* ✅ Meta inline */}
+                        {mesSel && (
                         <TableCell>
                           {editingMeta ? (
                             <div className="flex items-center gap-1">
@@ -990,6 +1277,7 @@ export function Couch() {
                             </div>
                           )}
                         </TableCell>
+                        )}
 
                         <TableCell>
                           <div className="flex flex-col gap-1">
@@ -1002,20 +1290,23 @@ export function Couch() {
                               </Badge>
                             </div>
                             <div className="flex items-center gap-1">
-                              <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-primary transition-all"
-                                  style={{ width: `${progreso}%` }}
-                                />
-                              </div>
+                              {mesSel && (
+                                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-primary transition-all"
+                                    style={{ width: `${progreso}%` }}
+                                  />
+                                </div>
+                              )}
                               <span className="text-[10px] text-muted-foreground">
-                                {total}/{meta}
+                                {mesSel ? `${total}/${meta}` : `Total: ${total}`}
                               </span>
                             </div>
                           </div>
                         </TableCell>
 
                         {/* ✅ Adelanto inline */}
+                        {mesSel && (
                         <TableCell>
                           {editingAdelanto ? (
                             <div className="flex items-center gap-1">
@@ -1098,6 +1389,7 @@ export function Couch() {
                             </div>
                           )}
                         </TableCell>
+                        )}
 
                         <TableCell>
                           <Switch
@@ -1112,7 +1404,7 @@ export function Couch() {
                               variant="outline"
                               size="sm"
                               onClick={() => openViewModal(coach)}
-                              title="Ver resumen del mes"
+                              title="Ver personas inscritas"
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
@@ -1187,7 +1479,11 @@ export function Couch() {
       </Card>
 
       {/* Cards móvil */}
-      <div className="md:hidden space-y-3">
+      <div
+        className={`md:hidden space-y-3 ${
+          isLoading ? "opacity-50 pointer-events-none" : ""
+        }`}
+      >
         {paginatedCoaches.length === 0 ? (
           <Card>
             <CardContent className="py-8 text-center text-muted-foreground">
@@ -1266,6 +1562,7 @@ export function Couch() {
                     </div>
 
                     {/* ✅ Meta inline móvil */}
+                    {mesSel && (
                     <div className="flex justify-between items-center gap-2">
                       <span className="text-muted-foreground">Meta:</span>
                       {editingMeta ? (
@@ -1326,6 +1623,7 @@ export function Couch() {
                         </div>
                       )}
                     </div>
+                    )}
 
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Inscritos:</span>
@@ -1340,19 +1638,22 @@ export function Couch() {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-primary"
-                            style={{ width: `${progreso}%` }}
-                          />
-                        </div>
+                        {mesSel && (
+                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary"
+                              style={{ width: `${progreso}%` }}
+                            />
+                          </div>
+                        )}
                         <span className="text-xs text-muted-foreground">
-                          {total}/{meta}
+                          {mesSel ? `${total}/${meta}` : `Total: ${total}`}
                         </span>
                       </div>
                     </div>
 
                     {/* ✅ Adelanto inline móvil */}
+                    {mesSel && (
                     <div className="flex justify-between items-center gap-2">
                       <span className="text-muted-foreground">Adelanto:</span>
                       {editingAdelanto ? (
@@ -1417,6 +1718,7 @@ export function Couch() {
                         </div>
                       )}
                     </div>
+                    )}
 
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Estado:</span>
@@ -1511,7 +1813,7 @@ export function Couch() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Modal resumen del mes */}
+      {/* Modal resumen del periodo */}
       <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
         <DialogContent className="max-w-[95vw] md:max-w-3xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -1520,23 +1822,29 @@ export function Couch() {
               {coachVer?.nombres} {coachVer?.apellidos}
             </DialogTitle>
             <DialogDescription>
-              Resumen de {formatMes(mesSel)}
+              Resumen de {periodoTexto}
             </DialogDescription>
           </DialogHeader>
 
           {coachVer && (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <Card>
-                  <CardContent className="p-3">
-                    <p className="text-xs text-muted-foreground">Meta</p>
-                    <p className="text-2xl font-bold">
-                      {getRegistro(coachVer.id)?.metaInscritos ??
-                        coachVer.metaInscritos ??
-                        0}
-                    </p>
-                  </CardContent>
-                </Card>
+              <div
+                className={`grid gap-3 ${
+                  mesSel ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"
+                }`}
+              >
+                {mesSel && (
+                  <Card>
+                    <CardContent className="p-3">
+                      <p className="text-xs text-muted-foreground">Meta</p>
+                      <p className="text-2xl font-bold">
+                        {getRegistro(coachVer.id)?.metaInscritos ??
+                          coachVer.metaInscritos ??
+                          0}
+                      </p>
+                    </CardContent>
+                  </Card>
+                )}
                 <Card>
                   <CardContent className="p-3">
                     <p className="text-xs text-muted-foreground">
@@ -1567,32 +1875,41 @@ export function Couch() {
                 </Card>
               </div>
 
-              <div className="p-3 rounded-lg bg-muted/40">
-                <p className="text-xs text-muted-foreground">
-                  Adelanto del mes
-                </p>
-                <p className="text-xl font-bold">
-                  Bs.{" "}
-                  {(
-                    getRegistro(coachVer.id)?.adelantoMonto ??
-                    coachVer.adelantoMonto ??
-                    0
-                  ).toFixed(2)}
-                </p>
-              </div>
+              {mesSel && (
+                <div className="p-3 rounded-lg bg-muted/40">
+                  <p className="text-xs text-muted-foreground">
+                    Adelanto del mes
+                  </p>
+                  <p className="text-xl font-bold">
+                    Bs.{" "}
+                    {(
+                      getRegistro(coachVer.id)?.adelantoMonto ??
+                      coachVer.adelantoMonto ??
+                      0
+                    ).toFixed(2)}
+                  </p>
+                </div>
+              )}
 
               {/* Lista de inscritos */}
               <div>
-                <h4 className="text-sm font-semibold mb-2">
-                  Inscritos atribuidos a este coach
-                </h4>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <h4 className="text-sm font-semibold">
+                    Personas inscritas con este coach
+                    {!loadingInscritos && ` (${personasVer.length})`}
+                  </h4>
+                  <ExportExcelButton
+                    getData={() => getExcelCoach(coachVer)}
+                    disabled={loadingInscritos}
+                  />
+                </div>
                 {loadingInscritos ? (
                   <div className="flex justify-center items-center py-6">
                     <Loader2 className="h-5 w-5 animate-spin text-primary" />
                   </div>
                 ) : inscritosVer.length === 0 ? (
                   <p className="text-sm text-muted-foreground py-4 text-center">
-                    No hay inscripciones atribuidas a este coach en este mes.
+                    No hay inscripciones atribuidas a este coach en este periodo.
                   </p>
                 ) : (
                   <div className="rounded-md border overflow-x-auto">
@@ -1601,39 +1918,57 @@ export function Couch() {
                         <TableRow>
                           <TableHead>Persona</TableHead>
                           <TableHead>CI</TableHead>
-                          <TableHead>Servicio</TableHead>
                           <TableHead>Fecha</TableHead>
+                          <TableHead>Servicio</TableHead>
                           <TableHead>Tipo</TableHead>
                           <TableHead>Total</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {inscritosVer.map((i) => (
-                          <TableRow key={i.detalleId}>
-                            <TableCell className="font-medium">
-                              {i.nombre}
-                            </TableCell>
-                            <TableCell>{i.ci}</TableCell>
-                            <TableCell>{i.servicioNombre}</TableCell>
-                            <TableCell>
-                              {new Date(i.fechaVenta).toLocaleDateString()}
-                            </TableCell>
-                            <TableCell>
-                              {i.tipo === "nueva" ? (
-                                <Badge className="bg-green-600 text-white">
-                                  Nueva
-                                </Badge>
-                              ) : (
-                                <Badge className="bg-blue-600 text-white">
-                                  Reinscripción
-                                </Badge>
+                        {personasVer.flatMap((p) =>
+                          p.inscripciones.map((i, idx) => (
+                            <TableRow key={i.detalleId}>
+                              {/* Persona y CI ocupan todas sus inscripciones */}
+                              {idx === 0 && (
+                                <>
+                                  <TableCell
+                                    rowSpan={p.inscripciones.length}
+                                    className="font-medium align-top"
+                                  >
+                                    {p.nombre}
+                                    {p.inscripciones.length > 1 && (
+                                      <p className="text-xs font-normal text-muted-foreground">
+                                        {p.inscripciones.length} inscripciones
+                                      </p>
+                                    )}
+                                  </TableCell>
+                                  <TableCell
+                                    rowSpan={p.inscripciones.length}
+                                    className="align-top"
+                                  >
+                                    {p.ci}
+                                  </TableCell>
+                                </>
                               )}
-                            </TableCell>
-                            <TableCell>
-                              Bs. {i.totalVenta.toFixed(2)}
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                              <TableCell>{formatDia(i.diaVenta)}</TableCell>
+                              <TableCell>{i.servicioNombre}</TableCell>
+                              <TableCell>
+                                {i.tipo === "nueva" ? (
+                                  <Badge className="bg-green-600 text-white">
+                                    Nueva
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-blue-600 text-white">
+                                    Reinscripción
+                                  </Badge>
+                                )}
+                              </TableCell>
+                              <TableCell>
+                                Bs. {i.totalVenta.toFixed(2)}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
                       </TableBody>
                     </Table>
                   </div>

@@ -39,6 +39,7 @@ interface BackendInscritoCoach {
   servicio_nombre: string;
   sucursal_nombre: string;
   fecha_venta: string;
+  dia_venta: string;
   fecha_inicio: string;
   fecha_vencimiento: string;
   total_venta: string | number;
@@ -58,6 +59,9 @@ interface BackendRegistroMes {
 // ============================================
 // TIPOS FRONTEND
 // ============================================
+/** Un mes completo (YYYY-MM) o un rango de días (YYYY-MM-DD, inclusive) */
+export type PeriodoFiltro = { mes: string } | { desde: string; hasta: string };
+
 export type TipoInscrito = "nueva" | "reinscripcion";
 
 export interface Inscrito {
@@ -70,6 +74,8 @@ export interface Inscrito {
   servicioNombre: string;
   sucursalNombre: string;
   fechaVenta: string;
+  /** Día de la inscripción en hora de Bolivia (YYYY-MM-DD) */
+  diaVenta: string;
   fechaInicio: string;
   fechaVencimiento: string;
   totalVenta: number;
@@ -223,6 +229,7 @@ function mapInscrito(i: BackendInscritoCoach): Inscrito {
     servicioNombre: i.servicio_nombre,
     sucursalNombre: i.sucursal_nombre,
     fechaVenta: i.fecha_venta,
+    diaVenta: i.dia_venta,
     fechaInicio: i.fecha_inicio,
     fechaVencimiento: i.fecha_vencimiento,
     totalVenta: Number(i.total_venta ?? 0),
@@ -243,10 +250,10 @@ function mapRegistro(r: BackendRegistroMes): RegistroMes {
 // ============================================
 // API CALLS
 // ============================================
-export const getCoaches = async (mes?: string): Promise<Coach[]> => {
+export const getCoaches = async (periodo?: PeriodoFiltro): Promise<Coach[]> => {
   try {
     const { data } = await api.get<BackendCoach[]>("/", {
-      params: mes ? { mes } : undefined,
+      params: periodo,
     });
     return data.map(mapCoach);
   } catch (e) {
@@ -337,12 +344,12 @@ export const upsertRegistroMes = async (
 
 export const getInscritosCoach = async (
   coachId: number,
-  mes?: string
+  periodo?: PeriodoFiltro
 ): Promise<Inscrito[]> => {
   try {
     const { data } = await api.get<BackendInscritoCoach[]>(
       `/${coachId}/inscritos`,
-      { params: mes ? { mes } : undefined }
+      { params: periodo }
     );
     return data.map(mapInscrito);
   } catch (e) {

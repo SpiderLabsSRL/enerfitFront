@@ -574,6 +574,16 @@ export function RemindersAdmin() {
                           <p className="text-sm text-muted-foreground">
                             {person.telefono || "Sin teléfono"}
                           </p>
+                          {person.coaches?.length > 0 && (
+                            <p className="text-sm">
+                              <span className="text-muted-foreground">
+                                {person.coaches.length > 1 ? "Coaches: " : "Coach: "}
+                              </span>
+                              <span className="font-medium">
+                                {person.coaches.join(", ")}
+                              </span>
+                            </p>
+                          )}
                           {person.servicios && person.servicios.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {person.servicios.map((svc) => (

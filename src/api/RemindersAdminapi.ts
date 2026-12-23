@@ -54,6 +54,8 @@ export interface PersonForMessage {
   nombre: string;
   telefono: string;
   servicios: string[];
+  /** Nombres de los coaches asignados (vacío si no tiene) */
+  coaches: string[];
   status: "active" | "inactive";
 }
 
