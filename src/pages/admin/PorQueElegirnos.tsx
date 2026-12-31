@@ -1,11 +1,13 @@
 // src/pages/admin/views/PorQueElegirnos.tsx
 import { Check, MapPin } from "lucide-react";
 
-// Importar las imágenes de ENERFIT NUTRITION desde la carpeta de assets
-import imagen1 from "../../assets/img-bunker/imagen1.jpg";
-import imagen2 from "../../assets/img-bunker/imagen2.jpg";
-import imagen3 from "../../assets/img-bunker/imagen3.jpg";
-import imagen4 from "../../assets/img-bunker/imagen4.jpg";
+// Fotos de las instalaciones, recortadas a 4:5 (la proporción de las tarjetas)
+import fuerza from "../../assets/img-bunker/fuerza.jpg";
+import cardio from "../../assets/img-bunker/cardio.jpg";
+import funcional from "../../assets/img-bunker/funcional.jpg";
+import mancuernas from "../../assets/img-bunker/mancuernas.jpg";
+import proteinBar from "../../assets/img-bunker/protein-bar.jpg";
+import savage from "../../assets/img-bunker/savage.jpg";
 
 export function PorQueElegirnos() {
   const gymInfo = {
@@ -13,7 +15,7 @@ export function PorQueElegirnos() {
     address:
       "Av. Simón López 275, Salon de Eventos 'La Riviera frente a la Corte Electoral, Cochabamba, Bolivia",
     mapLink: "https://maps.app.goo.gl/c9acAmABW2piLXSk6",
-    images: [imagen4, imagen2, imagen3, imagen1],
+    images: [fuerza, cardio, funcional, mancuernas, proteinBar, savage],
   };
 
   const porQueElegirnos = [
@@ -36,6 +38,16 @@ export function PorQueElegirnos() {
       title: "Zona de Mancuernas",
       description:
         "Espacio equipado con mancuernas y bancos para el entrenamiento de fuerza y tonificación muscular.",
+    },
+    {
+      title: "Protein Bar",
+      description:
+        "Shakes, bebidas y antojos para recargar energía antes o después de entrenar.",
+    },
+    {
+      title: "Ambiente Savage",
+      description:
+        "Un espacio renovado y con identidad propia para que saques tu lado salvaje.",
     },
   ];
 
@@ -79,7 +91,7 @@ export function PorQueElegirnos() {
         </div>
 
         {/* Grid de características */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {porQueElegirnos.map((item, index) => (
             <div
               key={index}
@@ -88,6 +100,7 @@ export function PorQueElegirnos() {
               <img
                 src={gymInfo.images[index]}
                 alt={item.title}
+                loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-black/10" />

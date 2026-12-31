@@ -26,6 +26,8 @@ export interface NewMember {
   telefono: string;
   servicio: string;
   fechaRegistro: string;
+  /** Nombres de los coaches asignados (vacío si no tiene) */
+  coaches: string[];
   mensaje: string;
 }
 
@@ -37,6 +39,8 @@ export interface ExpiringMember {
   servicio: string;
   fechaVencimiento: string;
   diasRestantes: number;
+  /** Nombres de los coaches asignados (vacío si no tiene) */
+  coaches: string[];
   mensaje: string;
 }
 

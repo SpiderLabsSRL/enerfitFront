@@ -61,6 +61,18 @@ const loadSentReminders = (): Set<string> => {
   }
 };
 
+function CoachesLine({ coaches }: { coaches?: string[] }) {
+  if (!coaches?.length) return null;
+  return (
+    <p className="text-sm">
+      <span className="text-muted-foreground">
+        {coaches.length > 1 ? "Coaches: " : "Coach: "}
+      </span>
+      <span className="font-medium">{coaches.join(", ")}</span>
+    </p>
+  );
+}
+
 export function RemindersAdmin() {
   const [newMembers, setNewMembers] = useState<NewMember[]>([]);
   const [expiringMembers, setExpiringMembers] = useState<ExpiringMember[]>([]);
@@ -425,6 +437,7 @@ export function RemindersAdmin() {
                           <p className="font-medium">{member.nombre}</p>
                           <p className="text-sm text-muted-foreground">{member.telefono}</p>
                           <p className="text-sm text-muted-foreground">Servicio: {member.servicio}</p>
+                          <CoachesLine coaches={member.coaches} />
                           <p className="text-sm text-muted-foreground">Registro: {member.fechaRegistro}</p>
                         </div>
                       </div>
@@ -477,6 +490,7 @@ export function RemindersAdmin() {
                           <p className="font-medium">{member.nombre}</p>
                           <p className="text-sm text-muted-foreground">{member.telefono}</p>
                           <p className="text-sm text-muted-foreground">Servicio: {member.servicio}</p>
+                          <CoachesLine coaches={member.coaches} />
                           <p className="text-sm text-muted-foreground">Vence: {member.fechaVencimiento}</p>
                           <p className={`text-sm font-medium ${member.diasRestantes <= 2 ? 'text-destructive' : 'text-warning'}`}>
                             {member.diasRestantes} días restantes
@@ -647,16 +661,7 @@ export function RemindersAdmin() {
                           <p className="text-sm text-muted-foreground">
                             {person.telefono || "Sin teléfono"}
                           </p>
-                          {person.coaches?.length > 0 && (
-                            <p className="text-sm">
-                              <span className="text-muted-foreground">
-                                {person.coaches.length > 1 ? "Coaches: " : "Coach: "}
-                              </span>
-                              <span className="font-medium">
-                                {person.coaches.join(", ")}
-                              </span>
-                            </p>
-                          )}
+                          <CoachesLine coaches={person.coaches} />
                           {person.servicios && person.servicios.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {person.servicios.map((svc) => (

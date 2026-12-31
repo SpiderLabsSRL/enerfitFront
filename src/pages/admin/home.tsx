@@ -18,9 +18,9 @@ import {
   MessageCircle,
 } from "lucide-react";
 import mutantLogo from "@/assets/mutant-logo.png";
-import heroBg from "@/assets/img-bunker/imagen4.jpg";
-import heroImg1 from "@/assets/img-bunker/imagen1.jpg";
-import heroImg2 from "@/assets/img-bunker/imagen2.jpg";
+import heroBg from "@/assets/img-bunker/hero-fondo.jpg";
+import heroImg1 from "@/assets/img-bunker/hero-mancuernas.jpg";
+import heroImg2 from "@/assets/img-bunker/hero-entrenamiento.jpg";
 
 import { CalcularIMC } from "./CalcularIMC";
 import { Planes } from "./Planes";
