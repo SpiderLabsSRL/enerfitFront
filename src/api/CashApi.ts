@@ -1,4 +1,5 @@
 import axios from "axios";
+import type { SaleRecord } from "./SalesControlapi";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 interface BackendCashBox {
@@ -372,6 +373,49 @@ export const updateTransaction = async (
       error.response?.data?.error ||
         error.response?.data?.message ||
         "No se pudo editar el movimiento"
+    );
+  }
+};
+
+// ============================================
+// DETALLE DE LA VENTA DE UN MOVIMIENTO (solo admin)
+// ============================================
+export const getTransactionSale = async (
+  transactionId: number
+): Promise<SaleRecord> => {
+  try {
+    const response = await api.get<SaleRecord>(
+      `/cash/transactions/${transactionId}/sale`
+    );
+    return response.data;
+  } catch (error: any) {
+    console.error("❌ Error fetching transaction sale:", error);
+    throw new Error(
+      error.response?.data?.error ||
+        error.response?.data?.message ||
+        "No se pudo cargar el detalle de la venta"
+    );
+  }
+};
+
+// ============================================
+// ELIMINAR MOVIMIENTO DEL MES ACTUAL (solo admin)
+// Si viene de una venta, se anula la venta completa
+// ============================================
+export const deleteTransaction = async (
+  transactionId: number
+): Promise<string> => {
+  try {
+    const response = await api.delete<{ message: string }>(
+      `/cash/transactions/${transactionId}`
+    );
+    return response.data.message;
+  } catch (error: any) {
+    console.error("❌ Error deleting transaction:", error);
+    throw new Error(
+      error.response?.data?.error ||
+        error.response?.data?.message ||
+        "No se pudo eliminar el movimiento"
     );
   }
 };

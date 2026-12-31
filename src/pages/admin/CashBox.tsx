@@ -70,6 +70,10 @@ import {
   ArrowUp,
   ArrowDown,
   Pencil,
+  Eye,
+  Receipt,
+  Trash2,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -84,9 +88,13 @@ import {
   TransactionTypeFilter,
   SortOrder,
   updateTransaction,
+  deleteTransaction,
+  getTransactionSale,
 } from "@/api/CashApi";
+import type { SaleRecord } from "@/api/SalesControlapi";
 import { cn } from "@/lib/utils";
 import { ExportExcelButton } from "@/components/ExportExcelButton";
+import { AnularVentaResumen, SaleDetailsContent } from "@/components/SaleDetails";
 import { fetchAllPages, parseExcelDate, type ExcelExport } from "@/lib/exportExcel";
 
 // ============================================
@@ -307,6 +315,18 @@ export function CashBox() {
   const [editMonto, setEditMonto] = useState("");
   const [editDescripcion, setEditDescripcion] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+  // --- Detalle de venta y eliminación (solo admin) ---
+  const [detail, setDetail] = useState<{
+    transaction: Transaction;
+    sale: SaleRecord;
+  } | null>(null);
+  const [toDelete, setToDelete] = useState<{
+    transaction: Transaction;
+    sale: SaleRecord | null;
+  } | null>(null);
+  const [loadingSaleId, setLoadingSaleId] = useState<number | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [pageSize] = useState(20);
 
   const [filterTotals, setFilterTotals] = useState<FilterTotals>({
@@ -663,6 +683,119 @@ export function CashBox() {
       setIsSavingEdit(false);
     }
   };
+
+  // Misma regla que el backend: ingresos/egresos del mes actual (hora Bolivia)
+  const canDeleteTransaction = (t: Transaction) => {
+    if (!isAdmin || (t.type !== "ingreso" && t.type !== "egreso")) return false;
+    const descripcion = t.description || "";
+    if (
+      descripcion.endsWith("(venta anulada)") ||
+      /^Anulación (de abono|venta) #/.test(t.descripcionOriginal || descripcion)
+    )
+      return false;
+    const mesActual = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/La_Paz",
+      month: "2-digit",
+      year: "numeric",
+    }).format(new Date());
+    return t.date?.slice(3, 10) === mesActual;
+  };
+
+  const cargarVenta = async (t: Transaction) => {
+    try {
+      setLoadingSaleId(t.idTransaccion);
+      return await getTransactionSale(t.idTransaccion);
+    } catch (err: any) {
+      toast.error(err.message || "No se pudo cargar el detalle de la venta");
+      return null;
+    } finally {
+      setLoadingSaleId(null);
+    }
+  };
+
+  const abrirDetalle = async (t: Transaction) => {
+    const sale = await cargarVenta(t);
+    if (sale) setDetail({ transaction: t, sale });
+  };
+
+  const abrirEliminacion = async (t: Transaction) => {
+    if (!t.esDeVenta) {
+      setToDelete({ transaction: t, sale: null });
+      return;
+    }
+    const sale = await cargarVenta(t);
+    if (sale) setToDelete({ transaction: t, sale });
+  };
+
+  const confirmarEliminacion = async () => {
+    if (!toDelete) return;
+    try {
+      setIsDeleting(true);
+      const message = await deleteTransaction(
+        toDelete.transaction.idTransaccion
+      );
+      toast.success(message);
+      setToDelete(null);
+      setDetail(null);
+      // Si era el único registro de la última página, volver a la anterior
+      const quedaVacia =
+        transactionsData.transactions.length === 1 && currentPage > 1;
+      await cargarInformacionCaja();
+      await cargarTotalesFiltro();
+      await cargarTransacciones(quedaVacia ? currentPage - 1 : currentPage);
+    } catch (err: any) {
+      toast.error(err.message || "No se pudo eliminar el movimiento");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const renderAcciones = (t: Transaction) => (
+    <div className="flex items-center justify-end gap-1">
+      {isAdmin && t.esDeVenta && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 w-7 p-0"
+          title="Ver detalles de la venta"
+          aria-label="Ver detalles de la venta"
+          disabled={loadingSaleId !== null}
+          onClick={() => abrirDetalle(t)}
+        >
+          {loadingSaleId === t.idTransaccion ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Eye className="h-3.5 w-3.5" />
+          )}
+        </Button>
+      )}
+      {canEditTransaction(t) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 w-7 p-0"
+          title="Editar movimiento"
+          aria-label="Editar movimiento"
+          onClick={() => abrirEdicion(t)}
+        >
+          <Pencil className="h-3.5 w-3.5" />
+        </Button>
+      )}
+      {canDeleteTransaction(t) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+          title="Eliminar movimiento"
+          aria-label="Eliminar movimiento"
+          disabled={loadingSaleId !== null}
+          onClick={() => abrirEliminacion(t)}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
+      )}
+    </div>
+  );
 
   const translateTransactionType = (type: string) => {
     const types: { [key: string]: string } = {
@@ -1263,16 +1396,7 @@ export function CashBox() {
                           {transaction.empleadoNombre ||
                             `ID: ${transaction.usuarioId}`}
                         </span>
-                        {canEditTransaction(transaction) && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-xs"
-                            onClick={() => abrirEdicion(transaction)}
-                          >
-                            <Pencil className="h-3 w-3 mr-1" /> Editar
-                          </Button>
-                        )}
+                        {renderAcciones(transaction)}
                       </div>
                     </div>
                   );
@@ -1314,7 +1438,9 @@ export function CashBox() {
                         Monto
                       </TableHead>
                       {isAdmin && (
-                        <TableHead className="w-[60px] text-xs" />
+                        <TableHead className="w-[110px] text-right text-xs">
+                          Acciones
+                        </TableHead>
                       )}
                     </TableRow>
                   </TableHeader>
@@ -1368,17 +1494,7 @@ export function CashBox() {
                         </TableCell>
                         {isAdmin && (
                           <TableCell className="text-right">
-                            {canEditTransaction(transaction) && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 w-7 p-0"
-                                title="Editar movimiento"
-                                onClick={() => abrirEdicion(transaction)}
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </Button>
-                            )}
+                            {renderAcciones(transaction)}
                           </TableCell>
                         )}
                       </TableRow>
@@ -1457,6 +1573,98 @@ export function CashBox() {
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               )}
               Guardar cambios
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Detalles de la venta (solo admin) */}
+      <Dialog open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
+        <DialogContent className="max-w-[95vw] md:max-w-2xl max-h-[85vh] overflow-y-auto p-4 md:p-6">
+          <DialogHeader>
+            <DialogTitle className="text-base md:text-lg flex items-center gap-2">
+              <Receipt className="h-4 w-4 md:h-5 md:w-5" />
+              Detalles de la Venta
+            </DialogTitle>
+            <DialogDescription className="text-xs md:text-sm">
+              Información completa de la transacción
+            </DialogDescription>
+          </DialogHeader>
+
+          {detail && (
+            <div className="space-y-4">
+              <SaleDetailsContent sale={detail.sale} />
+
+              {canDeleteTransaction(detail.transaction) && (
+                <div className="pt-2 border-t">
+                  <Button
+                    variant="destructive"
+                    className="w-full"
+                    onClick={() => setToDelete(detail)}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Anular esta venta
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirmación de eliminación (solo admin) */}
+      <Dialog
+        open={!!toDelete}
+        onOpenChange={(open) => !open && !isDeleting && setToDelete(null)}
+      >
+        <DialogContent className="max-w-[95vw] md:max-w-md p-4 md:p-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              {toDelete?.sale ? "Anular Venta" : "Eliminar movimiento"}
+            </DialogTitle>
+            <DialogDescription className="text-xs md:text-sm">
+              {toDelete?.sale
+                ? "Este movimiento viene de una venta: se anulará la venta completa. Esta acción no se puede deshacer."
+                : "Esta acción no se puede deshacer."}
+            </DialogDescription>
+          </DialogHeader>
+
+          {toDelete?.sale && <AnularVentaResumen sale={toDelete.sale} />}
+
+          {toDelete && !toDelete.sale && (
+            <div className="space-y-3">
+              <div className="p-3 bg-muted/30 rounded-lg space-y-1 text-xs md:text-sm">
+                <p><span className="text-muted-foreground">Tipo:</span> {translateTransactionType(toDelete.transaction.type)}</p>
+                <p><span className="text-muted-foreground">Fecha:</span> {toDelete.transaction.date}</p>
+                <p className="break-words"><span className="text-muted-foreground">Descripción:</span> {toDelete.transaction.description}</p>
+                <p><span className="text-muted-foreground">Monto:</span> {formatCurrency(toDelete.transaction.amount)}</p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                El saldo de la caja se recalcula automáticamente.
+              </p>
+            </div>
+          )}
+
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setToDelete(null)}
+              disabled={isDeleting}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmarEliminacion}
+              disabled={isDeleting}
+            >
+              {isDeleting ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Trash2 className="h-4 w-4 mr-2" />
+              )}
+              {toDelete?.sale ? "Confirmar Anulación" : "Eliminar"}
             </Button>
           </DialogFooter>
         </DialogContent>
