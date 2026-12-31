@@ -1,4 +1,5 @@
 // src/pages/admin/views/PorQueElegirnos.tsx
+import { useRef, useState } from "react";
 import { Check, MapPin } from "lucide-react";
 
 // Fotos de las instalaciones, recortadas a 4:5 (la proporción de las tarjetas)
@@ -10,6 +11,9 @@ import proteinBar from "../../assets/img-bunker/protein-bar.jpg";
 import savage from "../../assets/img-bunker/savage.jpg";
 
 export function PorQueElegirnos() {
+  const carruselRef = useRef<HTMLDivElement>(null);
+  const [activa, setActiva] = useState(0);
+
   const gymInfo = {
     name: "SAVAGE FITNESS CLUB",
     address:
@@ -51,6 +55,25 @@ export function PorQueElegirnos() {
     },
   ];
 
+  // Carrusel solo en celular: el avance del scroll indica la tarjeta activa
+  const handleScroll = () => {
+    const el = carruselRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    if (max <= 0) return;
+    setActiva(Math.round((el.scrollLeft / max) * (porQueElegirnos.length - 1)));
+  };
+
+  const irATarjeta = (index: number) => {
+    const el = carruselRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    el.scrollTo({
+      left: (max * index) / (porQueElegirnos.length - 1),
+      behavior: "smooth",
+    });
+  };
+
   return (
     <section className="py-16 sm:py-24 relative overflow-hidden landing-grain">
       <div className="absolute inset-0 pointer-events-none">
@@ -90,12 +113,16 @@ export function PorQueElegirnos() {
           </div>
         </div>
 
-        {/* Grid de características */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        {/* Características: carrusel en celular, grid desde sm */}
+        <div
+          ref={carruselRef}
+          onScroll={handleScroll}
+          className="flex gap-4 overflow-x-auto snap-x snap-mandatory scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 sm:gap-5 sm:overflow-visible sm:snap-none"
+        >
           {porQueElegirnos.map((item, index) => (
             <div
               key={index}
-              className="group relative overflow-hidden rounded-2xl border border-white/10 hover:border-primary/60 transition-all duration-300 aspect-[4/5] hover:-translate-y-1 hover:shadow-[0_20px_50px_-15px_hsl(39_48%_57%/0.4)]"
+              className="group relative w-[82%] shrink-0 snap-center sm:w-auto overflow-hidden rounded-2xl border border-white/10 hover:border-primary/60 transition-all duration-300 aspect-[4/5] hover:-translate-y-1 hover:shadow-[0_20px_50px_-15px_hsl(39_48%_57%/0.4)]"
             >
               <img
                 src={gymInfo.images[index]}
@@ -120,6 +147,26 @@ export function PorQueElegirnos() {
                 <div className="mt-3 h-0.5 w-10 bg-primary transition-all duration-300 group-hover:w-20" />
               </div>
             </div>
+          ))}
+        </div>
+
+        {/* Indicadores del carrusel (solo celular) */}
+        <div className="flex justify-center mt-3 sm:hidden">
+          {porQueElegirnos.map((item, index) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => irATarjeta(index)}
+              aria-label={`Ver ${item.title}`}
+              aria-current={activa === index}
+              className="px-1.5 py-3"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all duration-300 ${
+                  activa === index ? "w-6 bg-primary" : "w-2 bg-white/25"
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>
